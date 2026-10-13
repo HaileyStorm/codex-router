@@ -519,8 +519,8 @@ const GPT_6_SUCCESSOR_POLICY = Object.freeze([
     visibility: "list",
   }),
 ]);
-const GPT_CLIENT_CONTEXT_WINDOW = 291_000;
-const GPT_CLIENT_AUTO_COMPACT_TOKEN_LIMIT = 208_000;
+const GPT_CLIENT_CONTEXT_WINDOW = 509_250;
+const GPT_CLIENT_AUTO_COMPACT_TOKEN_LIMIT = 364_000;
 const GPT_6_SUCCESSOR_MAX_CONTEXT_WINDOW = 1_050_000;
 
 function isGptModelSlug(slug) {

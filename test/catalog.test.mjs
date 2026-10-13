@@ -73,9 +73,9 @@ test("GPT-6.1 Sol replaces GPT-6 Sol in the picker while retaining old-task comp
   assert.equal(bySlug.get("gpt-6-sol").default_reasoning_level, "xhigh");
   assert.equal(bySlug.get("gpt-6-luna").default_reasoning_level, "max");
   assert.equal(bySlug.get("gpt-6-luna").multi_agent_version, "v2");
-  assert.equal(bySlug.get("gpt-6.1-sol").context_window, 291_000);
-  assert.equal(bySlug.get("gpt-6.1-sol").auto_compact_token_limit, 208_000);
-  assert.equal(bySlug.get("gpt-6-sol").context_window, 291_000);
+  assert.equal(bySlug.get("gpt-6.1-sol").context_window, 509_250);
+  assert.equal(bySlug.get("gpt-6.1-sol").auto_compact_token_limit, 364_000);
+  assert.equal(bySlug.get("gpt-6-sol").context_window, 509_250);
   assert.equal(bySlug.get("gpt-6-sol").max_context_window, 1_050_000);
   assert.deepEqual(
     bySlug.get("gpt-6.1-sol").supported_reasoning_levels.map(({ effort }) => effort),
@@ -95,7 +95,7 @@ test("GPT-6.1 Sol replaces GPT-6 Sol in the picker while retaining old-task comp
   const accountSol = { ...nativeSol, slug: "gpt-6.1-sol", max_context_window: 872_000 };
   const normalizedAccountSol = buildMergedCatalog({ models: [nativeSol, nativeLuna, accountSol] }, [])
     .find(({ slug }) => slug === "gpt-6.1-sol");
-  assert.equal(normalizedAccountSol.context_window, 291_000);
+  assert.equal(normalizedAccountSol.context_window, 509_250);
   assert.equal(normalizedAccountSol.max_context_window, 872_000);
 });
 
@@ -539,9 +539,9 @@ test("merged catalog applies owner client budgets to every native GPT row", () =
 
   for (const slug of targetSlugs) {
     const model = bySlug.get(slug);
-    assert.equal(model.context_window, 291_000, slug);
+    assert.equal(model.context_window, 509_250, slug);
     assert.equal(model.max_context_window, 872_000, slug);
-    assert.equal(model.auto_compact_token_limit, 208_000, slug);
+    assert.equal(model.auto_compact_token_limit, 364_000, slug);
     assert.equal(model.comp_hash, "3000", slug);
     assert.deepEqual(model.input_modalities, ["text", "image"], slug);
     assert.equal(model.supports_parallel_tool_calls, false, slug);
@@ -550,8 +550,8 @@ test("merged catalog applies owner client budgets to every native GPT row", () =
   }
   for (const expected of additionalGptRows) {
     const model = bySlug.get(expected.slug);
-    assert.equal(model.context_window, 291_000, expected.slug);
-    assert.equal(model.auto_compact_token_limit, 208_000, expected.slug);
+    assert.equal(model.context_window, 509_250, expected.slug);
+    assert.equal(model.auto_compact_token_limit, 364_000, expected.slug);
     assert.equal(model.max_context_window, expected.max_context_window, expected.slug);
     assert.equal(model.comp_hash, expected.comp_hash, expected.slug);
   }
@@ -615,11 +615,11 @@ test("merged catalog normalizes Astra and clones exactly one explicit long-conte
   const bySlug = new Map(merged.map((model) => [model.slug, model]));
   const normalizedSol = bySlug.get(nativeSol.slug);
   const normalizedAstra = bySlug.get(nativeAstra.slug);
-  assert.equal(normalizedSol.context_window, 291_000);
-  assert.equal(normalizedSol.auto_compact_token_limit, 208_000);
-  assert.equal(normalizedAstra.context_window, 291_000);
+  assert.equal(normalizedSol.context_window, 509_250);
+  assert.equal(normalizedSol.auto_compact_token_limit, 364_000);
+  assert.equal(normalizedAstra.context_window, 509_250);
   assert.equal(normalizedAstra.max_context_window, 872_000);
-  assert.equal(normalizedAstra.auto_compact_token_limit, 208_000);
+  assert.equal(normalizedAstra.auto_compact_token_limit, 364_000);
   assert.equal(normalizedAstra.default_reasoning_level, "high");
   assert.equal(normalizedAstra.visibility, "list");
   assert.match(normalizedAstra.model_messages.instructions_template, /# Using skills/);
@@ -730,9 +730,9 @@ test("routed GPT wrappers publish owner client budgets while retaining registry 
   ]) {
     const registry = MODEL_BY_SLUG.get(slug);
     const picker = routedModel(template, registry);
-    assert.equal(picker.context_window, 291_000, slug);
+    assert.equal(picker.context_window, 509_250, slug);
     assert.equal(picker.max_context_window, registry.contextWindow, slug);
-    assert.equal(picker.auto_compact_token_limit, 208_000, slug);
+    assert.equal(picker.auto_compact_token_limit, 364_000, slug);
     assert.equal(picker.comp_hash, registry.compHash, slug);
   }
 
@@ -754,8 +754,8 @@ test("routed GPT budgets recognize upstream and bare slugs without changing othe
   ]) {
     const registry = { ...grok, ...identity, contextWindow: 872_000, autoCompact: 750_000 };
     const picker = routedModel(template, registry);
-    assert.equal(picker.context_window, 291_000, identity.slug);
-    assert.equal(picker.auto_compact_token_limit, 208_000, identity.slug);
+    assert.equal(picker.context_window, 509_250, identity.slug);
+    assert.equal(picker.auto_compact_token_limit, 364_000, identity.slug);
     assert.equal(picker.max_context_window, 872_000, identity.slug);
     assert.equal(picker.comp_hash, registry.compHash, identity.slug);
     assert.equal(picker.multi_agent_version, registry.multiAgentVersion || "v1", identity.slug);

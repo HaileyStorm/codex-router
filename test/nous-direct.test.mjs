@@ -13,6 +13,7 @@ import {
   createNousReasoningEnvelope,
   decodeNousReasoningEnvelope,
   assertNousDirectCredentialMetadata,
+  assertNousDirectBinding,
   completionToResponsesBody,
   dispatchNousDirect,
   NOUS_BASE_URL,
@@ -147,8 +148,8 @@ function isolatedRegistry(directory, baseUrl, credentialOverrides = {}) {
       ],
       models: [
         {
-          slug: "nous/deepseek/deepseek-v4.1-flash",
-          gatewayModel: "nous-deepseek-v4-1-flash",
+          slug: "nous/deepseek/deepseek-v4.1-flash-1017",
+          gatewayModel: "nous-deepseek-v4-1-flash-1017",
           upstreamModel: MODEL.upstreamModel,
           provider: "nous",
           listed: false,
@@ -181,7 +182,7 @@ test("Nous Direct translates exact max-effort request and complete multi-tool re
   const firstResult = '{"ok":true,"bytes":12}';
   const secondResult = "RAW RESULT\nWITH NEWLINE";
   const payload = {
-    model: "nous-deepseek-v4-1-flash",
+    model: "nous-deepseek-v4-1-flash-1017",
     instructions: "Follow the operator's exact request.",
     reasoning: { effort: "max" },
     max_output_tokens: 200000,
@@ -1036,7 +1037,7 @@ test("API forwarder refuses a noncanonical Nous origin before attaching the prov
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "responses/nous-deepseek-v4-1-flash",
+        model: "responses/nous-deepseek-v4-1-flash-1017",
         input: [{ type: "message", role: "user", content: [{ type: "input_text", text: "hello" }] }],
         stream: true,
         reasoning: { effort: "max" },
@@ -1085,7 +1086,7 @@ test("API forwarder rejects file-backed Nous metadata before credential lookup o
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "responses/nous-deepseek-v4-1-flash",
+        model: "responses/nous-deepseek-v4-1-flash-1017",
         input: "hello",
       }),
     });
@@ -1125,7 +1126,7 @@ test("API forwarder reports a host-gate failure before provider contact", async 
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "responses/nous-deepseek-v4-1-flash",
+        model: "responses/nous-deepseek-v4-1-flash-1017",
         input: "hello",
         reasoning: { effort: "max" },
       }),
@@ -1298,7 +1299,7 @@ test("router leaves Nous reasoning intact, flattens namespace tools, and cannot 
       method: "POST",
       headers: { Authorization: "Bearer caller-session", "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: "nous/deepseek/deepseek-v4.1-flash",
+        model: "nous/deepseek/deepseek-v4.1-flash-1017",
         stream: true,
         reasoning: { effort: "max" },
         input: [
@@ -1338,4 +1339,19 @@ test("router leaves Nous reasoning intact, flattens namespace tools, and cannot 
     await closeServer(gateway.server);
     rmSync(testRoot, { recursive: true, force: true });
   }
+});
+
+test("Nous 1017 accepts only its exact canonical completion and retains the hidden predecessor binding", () => {
+  const adapted = completionToResponsesBody(
+    completion({role: "assistant", content: "ok"}, {model: "deepseek/deepseek-v4.1-flash-20261017"}),
+    MODEL.upstreamModel, false, {internalKey: INTERNAL_ROUTER_KEY},
+  );
+  assert.equal(JSON.parse(adapted.body).model, MODEL.upstreamModel);
+  assert.throws(() => completionToResponsesBody(
+    completion({role: "assistant", content: "wrong"}, {model: "deepseek/deepseek-v4.1-flash-20260910"}),
+    MODEL.upstreamModel, false, {internalKey: INTERNAL_ROUTER_KEY},
+  ), /different or missing model identity/);
+  const previous = {provider: "nous", slug: "nous/deepseek/deepseek-v4.1-flash", gatewayModel: "nous-deepseek-v4-1-flash", upstreamModel: "deepseek/deepseek-v4.1-flash"};
+  assert.doesNotThrow(() => assertNousDirectBinding({provider: PROVIDER, model: previous, baseUrl: NOUS_BASE_URL}));
+  assert.throws(() => assertNousDirectBinding({provider: PROVIDER, model: {...previous, upstreamModel: MODEL.upstreamModel}, baseUrl: NOUS_BASE_URL}), /exact DeepSeek/);
 });

@@ -2,21 +2,48 @@
   "version": 1,
   "models": [
     {
+      "slug": "integrated/nous/deepseek/deepseek-v4.1-flash-1017",
+      "gatewayModel": "threadspan-integrated-nous-deepseek-v4-1-flash-1017",
+      "upstreamModel": "integrated/nous/deepseek/deepseek-v4.1-flash-1017",
+      "provider": "integrated",
+      "listed": true,
+      "displayName": "Nous Tools \u00b7 DeepSeek V4.1 Flash 1017",
+      "description": "Routes externally to DeepSeek V4.1 Flash 1017 through Nous Portal with a bounded Codex-owned tool loop when selected in the native picker.",
+      "priority": 2,
+      "defaultEffort": "max",
+      "reasoningLevels": [
+        {
+          "effort": "max",
+          "description": "Maximum reasoning depth"
+        }
+      ],
+      "contextWindow": 1048576,
+      "autoCompact": 891289,
+      "inputModalities": [
+        "text"
+      ]
+    },
+    {
       "slug": "integrated/nous/deepseek/deepseek-v4.1-flash",
       "gatewayModel": "threadspan-integrated-nous-deepseek-v4-1-flash",
       "upstreamModel": "integrated/nous/deepseek/deepseek-v4.1-flash",
       "provider": "integrated",
-      "listed": true,
-      "displayName": "Nous Tools · DeepSeek V4.1 Flash",
+      "listed": false,
+      "displayName": "Nous Tools \u00b7 DeepSeek V4.1 Flash",
       "description": "Routes externally to DeepSeek V4.1 Flash through Nous Portal with a bounded Codex-owned tool loop when selected in the native picker.",
       "priority": 2,
       "defaultEffort": "max",
       "reasoningLevels": [
-        { "effort": "max", "description": "Maximum reasoning depth" }
+        {
+          "effort": "max",
+          "description": "Maximum reasoning depth"
+        }
       ],
       "contextWindow": 1048576,
       "autoCompact": 891289,
-      "inputModalities": ["text"]
+      "inputModalities": [
+        "text"
+      ]
     }
   ]
 }

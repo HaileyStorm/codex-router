@@ -522,7 +522,7 @@ test("composed provider-free gate accepts the reviewed bridge CLI contract", {
   assert.deepEqual(events.map((event) => event.event), ["ready", "released"]);
   assert.equal(events[0].schema, "codex-nous-provider-lease-v1");
   assert.equal(events[0].provider, "nous");
-  assert.equal(events[0].model, "deepseek/deepseek-v4.1-flash");
+  assert.equal(events[0].model, NOUS_HOST_GATE_MODEL);
   assert.equal(events[1].schema, events[0].schema);
   assert.equal(events[1].status, 200);
   assert.equal(response.status, 200);

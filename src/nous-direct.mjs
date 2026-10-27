@@ -12,9 +12,9 @@ export const NOUS_CHAT_ADAPTER = "nous-chat";
 export const NOUS_MAX_OUTPUT_TOKENS = 131072;
 export const NOUS_PROVIDER_ID = "nous";
 export const NOUS_BASE_URL = "https://inference-api.nousresearch.com/v1";
-export const NOUS_MODEL_SLUG = "nous/deepseek/deepseek-v4.1-flash";
-export const NOUS_GATEWAY_MODEL = "nous-deepseek-v4-1-flash";
-export const NOUS_UPSTREAM_MODEL = "deepseek/deepseek-v4.1-flash";
+export const NOUS_MODEL_SLUG = "nous/deepseek/deepseek-v4.1-flash-1017";
+export const NOUS_GATEWAY_MODEL = "nous-deepseek-v4-1-flash-1017";
+export const NOUS_UPSTREAM_MODEL = "deepseek/deepseek-v4.1-flash-1017";
 export const NOUS_REASONING_ENVELOPE_PREFIX = "cr-nous-r1:";
 export const NOUS_UPSTREAM_TIMEOUT_MS = 1_200_000;
 export const NOUS_CREDENTIAL_ENVIRONMENT_KEY = "NOUS_API_KEY";
@@ -225,9 +225,8 @@ export function assertNousDirectBinding({ provider, model, baseUrl } = {}) {
   if (
     !model ||
     model.provider !== NOUS_PROVIDER_ID ||
-    model.slug !== NOUS_MODEL_SLUG ||
-    model.gatewayModel !== NOUS_GATEWAY_MODEL ||
-    model.upstreamModel !== NOUS_UPSTREAM_MODEL
+    !((model.slug === NOUS_MODEL_SLUG && model.gatewayModel === NOUS_GATEWAY_MODEL && model.upstreamModel === NOUS_UPSTREAM_MODEL) ||
+      (model.slug === "nous/deepseek/deepseek-v4.1-flash" && model.gatewayModel === "nous-deepseek-v4-1-flash" && model.upstreamModel === "deepseek/deepseek-v4.1-flash"))
   ) {
     throw directError("Nous Direct model metadata is not the exact DeepSeek V4.1 route.", {
       code: "nous_direct_binding",
@@ -785,7 +784,7 @@ function parseCompletion(payload, model, { internalKey, toolNames } = {}) {
   if (!Array.isArray(payload.choices) || payload.choices.length !== 1) {
     throw responseError("Nous Direct returned an ambiguous completion choice set.");
   }
-  if (payload.model !== model) {
+  if (payload.model !== model && !(model === NOUS_UPSTREAM_MODEL && payload.model === "deepseek/deepseek-v4.1-flash-20261017")) {
     throw responseError("Nous Direct returned a different or missing model identity.");
   }
   const choice = payload.choices[0];

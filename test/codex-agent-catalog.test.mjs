@@ -16,7 +16,7 @@ const kimi = {
   displayName: "Kimi K3 (OAuth)",
 };
 const nousDeepSeekV41Flash = {
-  slug: "nous/deepseek/deepseek-v4.1-flash",
+  slug: "nous/deepseek/deepseek-v4.1-flash-1017",
   displayName: "Nous Direct · DeepSeek V4.1 Flash",
 };
 

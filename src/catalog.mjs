@@ -575,6 +575,39 @@ export function ensureGpt6Successors(models) {
     next.push(successor);
     bySlug.set(policy.slug, successor);
   }
+  return ensureGpt62Successors(next);
+}
+
+// Add choices without changing existing rows, ordering priorities or defaults.
+// Native upstream rows take precedence once the account catalog includes them.
+export function ensureGpt62Successors(models) {
+  const next = [...models];
+  const bySlug = new Map(next.map((model) => [String(model.slug), model]));
+  const priority = Math.max(0, ...next.map((model) => Number(model.priority) || 0)) + 1;
+  for (const [slug, predecessor, displayName, description] of [
+    ["gpt-6.2-astra", "gpt-6-astra", "GPT-6.2 Astra", "Our most capable model for your hardest projects, from start to finish."],
+    ["gpt-6.2-sol", "gpt-6.1-sol", "GPT-6.2 Sol", "Our go-to model for everyday work, from coding to powering agents at scale."],
+  ]) {
+    if (bySlug.has(slug)) continue;
+    const base = bySlug.get(predecessor);
+    if (!base) continue;
+    const successor = {
+      ...base,
+      slug,
+      display_name: displayName,
+      description,
+      priority,
+      visibility: "list",
+      // Retain the installed family's native effort vocabulary and context policy.
+      supported_reasoning_levels: base.supported_reasoning_levels
+        .filter((level) => level.effort !== "none")
+        .map((level) => ({ ...level })),
+      availability_nux: null,
+      upgrade: null,
+    };
+    next.push(successor);
+    bySlug.set(slug, successor);
+  }
   return next;
 }
 
@@ -947,6 +980,24 @@ function main() {
   // that does not own this state directory is how the picker ends up
   // advertising models the running gateway has no route for.
   assertStateOwnership("write the Codex model catalog");
+  // Additive publication deliberately avoids account recapture, transport changes,
+  // announcements, agent synchronization and all user configuration writes.
+  if (process.argv.includes("--add-gpt62")) {
+    const existing = JSON.parse(readFileSync(MERGED_CATALOG_PATH, "utf8"));
+    if (!validNativeCatalog(existing)) throw new Error("Existing model catalog is unavailable.");
+    const models = ensureGpt62Successors(existing.models);
+    for (const slug of ["gpt-6.2-astra", "gpt-6.2-sol"]) {
+      if (!models.some((model) => model.slug === slug)) {
+        throw new Error(`Missing native predecessor for ${slug}; catalog left untouched.`);
+      }
+    }
+    if (models.length !== existing.models.length) {
+      atomicJson(MERGED_CATALOG_PATH, { ...existing, models });
+    }
+    console.log("GPT-6.2 choices added; existing models and configuration preserved.");
+    return;
+  }
+
   // Dropping every native model is destructive, so only do it when Codex
   // actually answered that the session is signed out. If the probe could not
   // finish (including configuration errors) we do not know. Guessing "signed

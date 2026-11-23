@@ -87,6 +87,7 @@ function run(script, env) {
       ...env,
     },
     stdio: ["ignore", "ignore", "pipe"],
+    windowsHide: true,
   });
   child.stderr.setEncoding("utf8");
   let errors = "";
@@ -1127,19 +1128,16 @@ test("native Astra profiles rewrite only at native normal and compact dispatch",
 
   try {
     await waitFor(`${routerBase(routerPort)}/models`, router);
-    for (const [endpoint, model, input] of [
-      ["/responses", "native-profile/gpt-6-astra-1m", "normal"],
-      [
-        "/responses/compact",
-        "native-profile/gpt-6-astra-1m",
-        [{ type: "message", role: "user", content: [{ type: "input_text", text: "compact" }] }],
-      ],
-      [
-        "/responses",
-        "native-profile/gpt-6-astra-1m",
-        [{ type: "compaction_trigger" }],
-      ],
-    ]) {
+    const cases = [
+      ["native-profile/gpt-6-astra-1m", "gpt-6-astra"],
+      ["native-profile/gpt-6.2-astra-1m", "gpt-6.2-astra"],
+    ].flatMap(([model, wireModel]) => [
+      ["/responses", model, "normal", wireModel],
+      ["/responses/compact", model,
+       [{ type: "message", role: "user", content: [{ type: "input_text", text: "compact" }] }], wireModel],
+      ["/responses", model, [{ type: "compaction_trigger" }], wireModel],
+    ]);
+    for (const [endpoint, model, input] of cases) {
       const response = await fetch(`${routerBase(routerPort)}${endpoint}`, {
         method: "POST",
         headers,
@@ -1148,14 +1146,17 @@ test("native Astra profiles rewrite only at native normal and compact dispatch",
       assert.equal(response.status, 200, `${endpoint} ${model}: ${router.testErrors()}`);
     }
 
-    assert.equal(nativeRequests.length, 3);
+    assert.equal(nativeRequests.length, cases.length);
     assert.deepEqual(
       nativeRequests.map((request) => request.body.model),
-      ["gpt-6-astra", "gpt-6-astra", "gpt-6-astra"],
+      cases.map(([, , , wireModel]) => wireModel),
     );
     assert.deepEqual(
       nativeRequests.map((request) => request.url),
       [
+        "/backend-api/codex/responses",
+        "/backend-api/codex/responses/compact",
+        "/backend-api/codex/responses",
         "/backend-api/codex/responses",
         "/backend-api/codex/responses/compact",
         "/backend-api/codex/responses",
@@ -1177,7 +1178,7 @@ test("native Astra profiles rewrite only at native normal and compact dispatch",
     });
     assert.equal(stale.status, 409);
     assert.equal((await stale.json()).error.type, "unknown_native_model_profile");
-    assert.equal(nativeRequests.length, 3);
+    assert.equal(nativeRequests.length, cases.length);
     assert.equal(gatewayRequests.length, 0);
   } finally {
     await stopChild(router);

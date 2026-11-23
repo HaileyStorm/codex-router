@@ -46,6 +46,7 @@ import {
   NATIVE_PROFILE_MANIFEST,
   assertNativeProfilesDisjoint,
   isNativeProfileNamespace,
+  nativeProfile,
 } from "./native-profiles.mjs";
 
 const refresh = process.argv.includes("--refresh-native");
@@ -652,6 +653,27 @@ function normalizeNativeModel(model) {
   return next;
 }
 
+// Add one exact profile to an existing catalog without recapture or normalization.
+// Used when publishing an additive option must preserve every existing row.
+export function appendNativeProfile(models, slug) {
+  const profile = nativeProfile(slug);
+  if (!profile) throw new Error(`Unknown native model profile: ${slug}`);
+  assertNativeProfilesDisjoint(MODEL_BY_SLUG);
+  if (models.some((model) => model.slug === slug)) return [...models];
+  const base = models.find((model) => model.slug === profile.nativeModel);
+  if (!base) throw new Error(`Missing exact native base for ${slug}`);
+  return [...models, {
+    ...base,
+    slug: profile.slug,
+    display_name: profile.displayName,
+    description: profile.description,
+    priority: profile.priority,
+    context_window: profile.contextWindow,
+    max_context_window: profile.contextWindow,
+    auto_compact_token_limit: profile.autoCompact,
+  }];
+}
+
 function nativeProfileModels(normalizedNativeModels, routedModelsList) {
   assertNativeProfilesDisjoint(MODEL_BY_SLUG);
   const nativeBySlug = new Map(
@@ -995,6 +1017,18 @@ function main() {
       atomicJson(MERGED_CATALOG_PATH, { ...existing, models });
     }
     console.log("GPT-6.2 choices added; existing models and configuration preserved.");
+    return;
+  }
+
+  if (process.argv.includes("--add-native-profile")) {
+    const slug = process.argv[process.argv.indexOf("--add-native-profile") + 1];
+    const existing = JSON.parse(readFileSync(MERGED_CATALOG_PATH, "utf8"));
+    if (!validNativeCatalog(existing)) throw new Error("Existing model catalog is unavailable.");
+    const models = appendNativeProfile(existing.models, slug);
+    if (models.length !== existing.models.length) {
+      atomicJson(MERGED_CATALOG_PATH, { ...existing, models });
+    }
+    console.log(`Native profile ${slug} published; existing rows and configuration preserved.`);
     return;
   }
 

@@ -568,7 +568,7 @@ test("merged catalog applies owner client budgets to every native GPT row", () =
   }
 });
 
-test("merged catalog normalizes Astra and clones exactly one explicit long-context profile", () => {
+test("merged catalog normalizes Astra and clones explicit long-context profiles", () => {
   const nativeSol = {
     ...template,
     slug: "gpt-5.6-sol",
@@ -632,8 +632,8 @@ test("merged catalog normalizes Astra and clones exactly one explicit long-conte
   ]) {
     assert.equal(normalizedAstra[field], false, field);
   }
-  assert.equal(NATIVE_PROFILE_MANIFEST.version, 2);
-  assert.equal(NATIVE_PROFILE_MANIFEST.profiles.length, 1);
+  assert.equal(NATIVE_PROFILE_MANIFEST.version, 3);
+  assert.equal(NATIVE_PROFILE_MANIFEST.profiles.length, 2);
 
   const mutableFields = new Set([
     "slug",
@@ -658,11 +658,11 @@ test("merged catalog normalizes Astra and clones exactly one explicit long-conte
     assert.equal(profile.visibility, "list", spec.slug);
     assert.equal(profile.comp_hash, "3000", spec.slug);
     assert.equal(profile.multi_agent_version, "v2", spec.slug);
-    assert.equal(profile.default_reasoning_level, "high", spec.slug);
-    assert.deepEqual(capabilities(profile), capabilities(normalizedAstra), spec.slug);
+    assert.equal(profile.default_reasoning_level, bySlug.get(spec.nativeModel).default_reasoning_level, spec.slug);
+    assert.deepEqual(capabilities(profile), capabilities(bySlug.get(spec.nativeModel)), spec.slug);
     assert.equal(
       profile.model_messages.instructions_template,
-      normalizedAstra.model_messages.instructions_template,
+      bySlug.get(spec.nativeModel).model_messages.instructions_template,
       spec.slug,
     );
     for (const field of [
@@ -683,7 +683,7 @@ test("merged catalog normalizes Astra and clones exactly one explicit long-conte
     merged
       .filter((model) => String(model.slug).startsWith("native-profile/"))
       .map((model) => model.slug),
-    ["native-profile/gpt-6-astra-1m"],
+    ["native-profile/gpt-6-astra-1m", "native-profile/gpt-6.2-astra-1m"],
   );
   assert.equal(bySlug.has("native-profile/gpt-5.6-sol-600k"), false);
   assert.equal(bySlug.has("native-profile/gpt-5.6-sol-1m"), false);

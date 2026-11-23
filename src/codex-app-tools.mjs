@@ -1157,6 +1157,8 @@ export const CODEX_APP_TOOLS =
 // an omitted model still inherits the existing thread/default configuration.
 const NATIVE_PROFILE_MODEL_DESCRIPTION =
   " native-profile/gpt-6-astra-1m (Experimental native Astra 1M context profile; current native capture advertises an 872K maximum; supported reasoning efforts: low, medium, high, xhigh, max, ultra).";
+const GPT62_PROFILE_MODEL_DESCRIPTION =
+  " native-profile/gpt-6.2-astra-1m (Experimental native GPT-6.2 Astra profile with a configured 1M context window; runtime capacity requires separate verification; supported reasoning efforts: low, medium, high, xhigh, max, ultra).";
 const STALE_SOL_MODEL_DESCRIPTION =
   "gpt-6-sol (Built to power complex coding and agentic workflows.; supported reasoning efforts: none, low, medium, high, xhigh, max), ";
 const CURRENT_SOL_MODEL_DESCRIPTION =
@@ -1177,6 +1179,10 @@ for (const namespace of CODEX_APP_TOOLS) {
       !modelSchema.description.includes("native-profile/gpt-6-astra-1m")
     ) {
       modelSchema.description += NATIVE_PROFILE_MODEL_DESCRIPTION;
+    }
+    if (typeof modelSchema?.description === "string" &&
+        !modelSchema.description.includes("native-profile/gpt-6.2-astra-1m")) {
+      modelSchema.description += GPT62_PROFILE_MODEL_DESCRIPTION;
     }
   }
 }

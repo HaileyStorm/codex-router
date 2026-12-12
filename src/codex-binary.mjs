@@ -9,6 +9,40 @@ import { commandOnPath, preferSpawnablePath, spawnableCommand } from "./spawnabl
 
 export { preferSpawnablePath, spawnableCommand };
 
+let desktopPackageLookup;
+
+// Store updates can register a new desktop build before the per-user
+// extracted CLI cache changes. Use the registered official package first,
+// and refresh the result periodically without blocking every account poll.
+function registeredCodexDesktopCli() {
+  if (process.platform !== "win32") return undefined;
+  if (desktopPackageLookup && Date.now() < desktopPackageLookup.expires) {
+    return desktopPackageLookup.binary;
+  }
+  let binary;
+  try {
+    const shell = path.join(process.env.SystemRoot || "C:/Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+    const command = [
+      "Get-AppxPackage -Name OpenAI.Codex",
+      "Where-Object { $_.PackageFamilyName -eq 'OpenAI.Codex_2p2nqsd0c76g0' }",
+      "Sort-Object -Property Version -Descending",
+      "Select-Object -First 1 -ExpandProperty InstallLocation",
+    ].join(" | ");
+    const root = execFileSync(shell, ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", command], {
+      encoding: "utf8", windowsHide: true, timeout: 5_000, maxBuffer: 4096,
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    if (path.isAbsolute(root)) {
+      const candidate = path.join(root, "app", "resources", "codex.exe");
+      if (existsSync(candidate)) binary = candidate;
+    }
+  } catch {
+    // Older/non-Store installations still use the extracted CLI or PATH.
+  }
+  desktopPackageLookup = { binary, expires: Date.now() + 60_000 };
+  return binary;
+}
+
 // The ChatGPT/Codex desktop app bundles its CLI under a version-hashed
 // directory, e.g. %LOCALAPPDATA%\OpenAI\Codex\bin\<hash>\codex.exe. That hash
 // changes on every app update, so scan for the newest installed version
@@ -30,9 +64,9 @@ function desktopAppBundledCodex() {
   }
 }
 
-function candidates() {
+function* candidates(findRegisteredDesktop) {
   const localAppData = process.env.LOCALAPPDATA;
-  return [
+  yield* [
     process.env.CODEX_BIN,
     process.env.CODEX_INSTALL_DIR &&
       path.join(
@@ -44,6 +78,10 @@ function candidates() {
     localAppData && path.join(localAppData, "Programs", "OpenAI", "Codex", "bin", "codex.exe"),
     localAppData && path.join(localAppData, "Programs", "Codex", "resources", "codex.exe"),
     localAppData && path.join(localAppData, "Programs", "Codex", "resources", "app", "bin", "codex.exe"),
+  ].filter(Boolean);
+  const registeredDesktop = findRegisteredDesktop();
+  if (registeredDesktop) yield registeredDesktop;
+  yield* [
     desktopAppBundledCodex(),
     // Respect the active CLI before legacy global installs. Desktop updates
     // can introduce settings that an older npm CLI cannot parse.
@@ -65,11 +103,10 @@ function candidates() {
 // Both resolution paths need the filter, not just PATH. `~/.local/bin` is a
 // candidate below *and* a directory `chooseShimDirectory` may install into,
 // because it restricts itself to the home directory.
-export function findCodexBinary() {
-  const direct = candidates().find(
-    (candidate) => existsSync(candidate) && !isShimFile(candidate),
-  );
-  if (direct) return direct;
+export function findCodexBinary({ findRegisteredDesktop = registeredCodexDesktopCli } = {}) {
+  for (const candidate of candidates(findRegisteredDesktop)) {
+    if (existsSync(candidate) && !isShimFile(candidate)) return candidate;
+  }
   // Never the raw first line of the finder: on Windows that is the
   // extensionless npm shim, which Node cannot spawn. See spawnable-command.mjs.
   const found = commandOnPath("codex");

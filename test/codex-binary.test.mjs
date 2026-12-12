@@ -106,7 +106,10 @@ test(
       delete process.env.CODEX_BIN;
       delete process.env.CODEX_INSTALL_DIR;
       process.env.LOCALAPPDATA = testRoot;
-      assert.equal(findCodexBinary(), newVersion);
+      assert.equal(findCodexBinary({ findRegisteredDesktop: () => undefined }), newVersion);
+      assert.equal(findCodexBinary({ findRegisteredDesktop: () => oldVersion }), oldVersion);
+      process.env.CODEX_BIN = newVersion;
+      assert.equal(findCodexBinary({ findRegisteredDesktop: () => assert.fail("ignored override") }), newVersion);
     } finally {
       for (const [key, value] of Object.entries(saved)) {
         if (value === undefined) delete process.env[key];

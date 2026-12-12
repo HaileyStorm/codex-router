@@ -491,35 +491,22 @@ function rewriteModelMessages(messages, model) {
 }
 
 const GPT_6_SUCCESSOR_POLICY = Object.freeze([
-  Object.freeze({
-    slug: "gpt-6-sol",
-    predecessor: "gpt-5.6-sol",
-    displayName: "GPT-6-Sol",
-    description: "Built to power complex coding and agentic workflows.",
-    priority: 9,
-    defaultReasoningLevel: "xhigh",
-    visibility: "hide",
-  }),
-  Object.freeze({
-    slug: "gpt-6.1-sol",
-    predecessor: "gpt-6-sol",
-    displayName: "GPT-6.1 Sol",
-    description: "Near-Astra performance for complex work at a lower cost.",
-    priority: 2,
-    defaultReasoningLevel: "high",
-    reasoningLevels: ["low", "medium", "high", "xhigh", "max"],
-    visibility: "list",
-  }),
-  Object.freeze({
-    slug: "gpt-6-luna",
-    predecessor: "gpt-5.6-luna",
-    displayName: "GPT-6-Luna",
-    description: "Our most efficient model for focused, high-volume tasks.",
-    priority: 3,
-    defaultReasoningLevel: "max",
-    visibility: "list",
-  }),
+  { slug: "gpt-6.3-astra", predecessors: ["gpt-6.2-astra", "gpt-6.1-astra", "gpt-6-astra"],
+    displayName: "GPT-6.3 Astra", description: "For complex coding, design, and research.",
+    priority: 1, defaultReasoningLevel: "high", reasoningLevels: ["low", "medium", "high", "xhigh", "max"] },
+  { slug: "gpt-6.2-sol", predecessors: ["gpt-6.1-sol", "gpt-6-sol", "gpt-5.6-sol"],
+    displayName: "GPT-6.2 Sol", description: "General-purpose coding and everyday work.",
+    priority: 2, defaultReasoningLevel: "high", reasoningLevels: ["low", "medium", "high", "xhigh", "max"] },
+  { slug: "gpt-6-luna", predecessors: ["gpt-5.6-luna"],
+    displayName: "GPT-6 Luna", description: "Efficient model for frequent, bounded tasks.",
+    priority: 3, defaultReasoningLevel: "max" },
 ]);
+
+function retiredGptChoice(slug) {
+  return /^(?:native-profile\/)?gpt-6(?:\.[012])?-astra(?:-1m|-600k)?$/.test(slug) ||
+    /^gpt-6(?:\.[01])?-sol$/.test(slug);
+}
+
 const GPT_CLIENT_CONTEXT_WINDOW = 509_250;
 const GPT_CLIENT_AUTO_COMPACT_TOKEN_LIMIT = 364_000;
 const GPT_6_SUCCESSOR_MAX_CONTEXT_WINDOW = 1_050_000;
@@ -544,18 +531,16 @@ const GPT_6_SUCCESSOR_REASONING_LEVELS = Object.freeze([
   Object.freeze({ effort: "max", description: "Maximum reasoning depth for the hardest problems" }),
 ]);
 
-// The account-aware Codex catalog can lag a newly enabled native model even
-// after the backend already accepts it. Publish the documented GPT-6
-// successors from their shape-compatible predecessors until upstream adds the
-// native rows; an upstream row always wins unchanged once it appears.
+// Prefer the exact native row. If the cache lags a documented release, derive
+// its picker shape from the closest family row; this does not prove live access.
 export function ensureGpt6Successors(models) {
-  const next = [...models];
-  const bySlug = new Map(next.map((model) => [String(model.slug), model]));
+  const next = models.filter(({ slug }) => !retiredGptChoice(slug));
+  const bySlug = new Map(models.map((model) => [String(model.slug), model]));
   for (const policy of GPT_6_SUCCESSOR_POLICY) {
     if (bySlug.has(policy.slug)) continue;
-    const base = bySlug.get(policy.predecessor) || bySlug.get("gpt-6-astra");
+    const base = policy.predecessors.map((slug) => bySlug.get(slug)).find(Boolean);
     if (!base) continue;
-    const successor = {
+    next.push({
       ...base,
       slug: policy.slug,
       display_name: policy.displayName,
@@ -563,51 +548,15 @@ export function ensureGpt6Successors(models) {
       priority: policy.priority,
       default_reasoning_level: policy.defaultReasoningLevel,
       supported_reasoning_levels: GPT_6_SUCCESSOR_REASONING_LEVELS
-        .filter(({ effort }) => !policy.reasoningLevels || policy.reasoningLevels.includes(effort))
+        .filter(({ effort }) => effort !== "none" && (!policy.reasoningLevels || policy.reasoningLevels.includes(effort)))
         .map((level) => ({ ...level })),
-      context_window: GPT_CLIENT_CONTEXT_WINDOW,
-      max_context_window: GPT_6_SUCCESSOR_MAX_CONTEXT_WINDOW,
-      auto_compact_token_limit: GPT_CLIENT_AUTO_COMPACT_TOKEN_LIMIT,
-      visibility: policy.visibility,
+      base_instructions: rewriteIdentity(base.base_instructions, policy),
+      model_messages: rewriteModelMessages(base.model_messages, policy),
+      visibility: "list",
       multi_agent_version: "v2",
       availability_nux: null,
       upgrade: null,
-    };
-    next.push(successor);
-    bySlug.set(policy.slug, successor);
-  }
-  return ensureGpt62Successors(next);
-}
-
-// Add choices without changing existing rows, ordering priorities or defaults.
-// Native upstream rows take precedence once the account catalog includes them.
-export function ensureGpt62Successors(models) {
-  const next = [...models];
-  const bySlug = new Map(next.map((model) => [String(model.slug), model]));
-  const priority = Math.max(0, ...next.map((model) => Number(model.priority) || 0)) + 1;
-  for (const [slug, predecessor, displayName, description] of [
-    ["gpt-6.2-astra", "gpt-6-astra", "GPT-6.2 Astra", "Our most capable model for your hardest projects, from start to finish."],
-    ["gpt-6.2-sol", "gpt-6.1-sol", "GPT-6.2 Sol", "Our go-to model for everyday work, from coding to powering agents at scale."],
-  ]) {
-    if (bySlug.has(slug)) continue;
-    const base = bySlug.get(predecessor);
-    if (!base) continue;
-    const successor = {
-      ...base,
-      slug,
-      display_name: displayName,
-      description,
-      priority,
-      visibility: "list",
-      // Retain the installed family's native effort vocabulary and context policy.
-      supported_reasoning_levels: base.supported_reasoning_levels
-        .filter((level) => level.effort !== "none")
-        .map((level) => ({ ...level })),
-      availability_nux: null,
-      upgrade: null,
-    };
-    next.push(successor);
-    bySlug.set(slug, successor);
+    });
   }
   return next;
 }
@@ -639,16 +588,14 @@ function normalizeNativeModel(model) {
     // larger published maximum is not proof of this Codex host's limit.
     next.max_context_window = model.max_context_window ?? GPT_6_SUCCESSOR_MAX_CONTEXT_WINDOW;
     next.default_reasoning_level = successorPolicy.defaultReasoningLevel;
-    next.visibility = successorPolicy.visibility;
-    if (successorPolicy.reasoningLevels) {
+    next.visibility = "list";
+    next.priority = successorPolicy.priority;
+    next.upgrade = null;
+    if (successorPolicy.reasoningLevels && !model.supported_reasoning_levels?.some(({ effort }) => effort === successorPolicy.defaultReasoningLevel)) {
       next.supported_reasoning_levels = GPT_6_SUCCESSOR_REASONING_LEVELS
         .filter(({ effort }) => successorPolicy.reasoningLevels.includes(effort))
         .map((level) => ({ ...level }));
     }
-  }
-  if (String(model.slug) === "gpt-6-astra") {
-    next.default_reasoning_level = "high";
-    next.visibility = "list";
   }
   return next;
 }
@@ -907,9 +854,9 @@ function sortCatalogModels(models) {
   });
 }
 
-// GPT-6.1 Sol is the default child; Luna remains the monitor/classifier fallback.
+// GPT-6.2 Sol is the default child; Luna remains the monitor/classifier fallback.
 // spawn_agent filters candidate child models on this v2 backend field.
-const NATIVE_V2_BACKEND_SLUGS = new Set(["gpt-6.1-sol", "gpt-6-luna", "gpt-5.6-luna"]);
+const NATIVE_V2_BACKEND_SLUGS = new Set(["gpt-6.2-sol", "gpt-6-luna", "gpt-5.6-luna"]);
 
 export function promoteNativeMultiAgent(models, settings, hidden = new Set()) {
   const enabled = new Set(settings.enabled || []);
@@ -940,7 +887,7 @@ export function buildMergedCatalog(native, routedModelsList, { includeNative = t
   const normalizedNative = includeNative
     ? nativeModels.map((model) => normalizeNativeModel(model))
     : [];
-  for (const model of nativeModels) {
+  for (const model of native.models) {
     if (isNativeProfileNamespace(model.slug)) {
       throw new Error(`Raw native catalog uses the reserved profile namespace: ${model.slug}`);
     }
@@ -1002,21 +949,20 @@ function main() {
   // that does not own this state directory is how the picker ends up
   // advertising models the running gateway has no route for.
   assertStateOwnership("write the Codex model catalog");
-  // Additive publication deliberately avoids account recapture, transport changes,
-  // announcements, agent synchronization and all user configuration writes.
-  if (process.argv.includes("--add-gpt62")) {
+  // Apply the same family policy to an installed picker without re-fetching
+  // account data or rewriting unrelated rows, credentials, or settings.
+  if (process.argv.includes("--update-gpt-picker")) {
     const existing = JSON.parse(readFileSync(MERGED_CATALOG_PATH, "utf8"));
     if (!validNativeCatalog(existing)) throw new Error("Existing model catalog is unavailable.");
-    const models = ensureGpt62Successors(existing.models);
-    for (const slug of ["gpt-6.2-astra", "gpt-6.2-sol"]) {
-      if (!models.some((model) => model.slug === slug)) {
-        throw new Error(`Missing native predecessor for ${slug}; catalog left untouched.`);
-      }
+    const current = new Set(GPT_6_SUCCESSOR_POLICY.map(({ slug }) => slug));
+    const clean = existing.models.filter(({ slug }) => !NATIVE_PROFILE_MANIFEST.profiles.some((profile) => profile.slug === slug));
+    let models = ensureGpt6Successors(clean).map((model) => current.has(model.slug) ? normalizeNativeModel(model) : model);
+    for (const slug of current) {
+      if (!models.some((model) => model.slug === slug)) throw new Error(`Missing native base for ${slug}; catalog left untouched.`);
     }
-    if (models.length !== existing.models.length) {
-      atomicJson(MERGED_CATALOG_PATH, { ...existing, models });
-    }
-    console.log("GPT-6.2 choices added; existing models and configuration preserved.");
+    for (const { slug } of NATIVE_PROFILE_MANIFEST.profiles) models = appendNativeProfile(models, slug);
+    atomicJson(MERGED_CATALOG_PATH, { ...existing, models: sortCatalogModels(models) });
+    console.log("Current Astra, Sol and Luna choices published.");
     return;
   }
 

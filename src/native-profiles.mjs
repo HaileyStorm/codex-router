@@ -4,25 +4,23 @@
 // from MODEL_BY_SLUG prevents LiteLLM/provider routing from claiming them.
 
 export const NATIVE_PROFILE_MANIFEST = Object.freeze({
-  version: 3,
+  version: 4,
   profiles: Object.freeze([
     Object.freeze({
-      slug: "native-profile/gpt-6-astra-1m",
-      nativeModel: "gpt-6-astra",
-      displayName: "GPT-6 Astra 1M (Experimental)",
-      description:
-        "Experimental native Astra profile with a 1M context window and later compaction; the current native catalog advertises an 872K maximum, so use only for explicit acceptance testing or work that needs the larger envelope.",
-      priority: 2,
-      contextWindow: 1_000_000,
-      autoCompact: 850_000,
+      slug: "native-profile/gpt-6.3-astra-600k",
+      nativeModel: "gpt-6.3-astra",
+      displayName: "GPT-6.3 Astra 600K",
+      description: "GPT-6.3 Astra with a configured 600K context window and 510K compaction.",
+      priority: 45,
+      contextWindow: 600_000,
+      autoCompact: 510_000,
     }),
     Object.freeze({
-      slug: "native-profile/gpt-6.2-astra-1m",
-      nativeModel: "gpt-6.2-astra",
-      displayName: "GPT-6.2 Astra 1M (Experimental)",
-      description:
-        "Experimental GPT-6.2 Astra profile with a 1M configured context window and later compaction; backend acceptance of the larger envelope must be verified separately.",
-      priority: 45,
+      slug: "native-profile/gpt-6.3-astra-1m",
+      nativeModel: "gpt-6.3-astra",
+      displayName: "GPT-6.3 Astra 1M",
+      description: "GPT-6.3 Astra with a configured 1M context window and 850K compaction.",
+      priority: 46,
       contextWindow: 1_000_000,
       autoCompact: 850_000,
     }),

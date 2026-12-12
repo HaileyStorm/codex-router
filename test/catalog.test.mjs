@@ -52,51 +52,14 @@ const template = {
   default_service_tier: "priority",
 };
 
-test("GPT-6.1 Sol replaces GPT-6 Sol in the picker while retaining old-task compatibility", () => {
-  const nativeSol = {
-    ...template,
-    slug: "gpt-5.6-sol",
-    display_name: "GPT-5.6-Sol",
-    multi_agent_version: "v2",
-  };
-  const nativeLuna = {
-    ...template,
-    slug: "gpt-5.6-luna",
-    display_name: "GPT-5.6-Luna",
-    multi_agent_version: "v1",
-  };
-  const synthesized = ensureGpt6Successors([nativeSol, nativeLuna]);
-  const bySlug = new Map(synthesized.map((model) => [model.slug, model]));
-  assert.equal(bySlug.get("gpt-6.1-sol").default_reasoning_level, "high");
-  assert.equal(bySlug.get("gpt-6.1-sol").visibility, "list");
-  assert.equal(bySlug.get("gpt-6-sol").visibility, "hide");
-  assert.equal(bySlug.get("gpt-6-sol").default_reasoning_level, "xhigh");
-  assert.equal(bySlug.get("gpt-6-luna").default_reasoning_level, "max");
-  assert.equal(bySlug.get("gpt-6-luna").multi_agent_version, "v2");
-  assert.equal(bySlug.get("gpt-6.1-sol").context_window, 509_250);
-  assert.equal(bySlug.get("gpt-6.1-sol").auto_compact_token_limit, 364_000);
-  assert.equal(bySlug.get("gpt-6-sol").context_window, 509_250);
-  assert.equal(bySlug.get("gpt-6-sol").max_context_window, 1_050_000);
-  assert.deepEqual(
-    bySlug.get("gpt-6.1-sol").supported_reasoning_levels.map(({ effort }) => effort),
-    ["low", "medium", "high", "xhigh", "max"],
-  );
-  assert.deepEqual(
-    bySlug.get("gpt-6-sol").supported_reasoning_levels.map(({ effort }) => effort),
-    ["none", "low", "medium", "high", "xhigh", "max"],
-  );
-
-  const upstreamSol = { ...nativeSol, slug: "gpt-6-sol", description: "upstream" };
-  const withUpstream = ensureGpt6Successors([nativeSol, nativeLuna, upstreamSol]);
-  assert.equal(withUpstream.filter(({ slug }) => slug === "gpt-6-sol").length, 1);
-  assert.equal(withUpstream.find(({ slug }) => slug === "gpt-6-sol").description, "upstream");
-  assert.equal(withUpstream.filter(({ slug }) => slug === "gpt-6.1-sol").length, 1);
-
-  const accountSol = { ...nativeSol, slug: "gpt-6.1-sol", max_context_window: 872_000 };
-  const normalizedAccountSol = buildMergedCatalog({ models: [nativeSol, nativeLuna, accountSol] }, [])
-    .find(({ slug }) => slug === "gpt-6.1-sol");
-  assert.equal(normalizedAccountSol.context_window, 509_250);
-  assert.equal(normalizedAccountSol.max_context_window, 872_000);
+test("Current picker replaces retired Sol and honors exact native rows", () => {
+  const old = { ...template, slug: "gpt-6.1-sol", max_context_window: 872_000 };
+  const exact = { ...old, slug: "gpt-6.2-sol", description: "account catalog" };
+  const synthesized = buildMergedCatalog({ models: [old] }, []);
+  assert.deepEqual(synthesized.map(({ slug }) => slug), ["gpt-6.2-sol"]);
+  assert.equal(synthesized[0].default_reasoning_level, "high");
+  assert.equal(synthesized[0].context_window, 509_250);
+  assert.deepEqual(ensureGpt6Successors([old, exact]), [exact]);
 });
 
 test("Flash-Next is absent by default and explicit selection publishes exact picker metadata", () => {
@@ -613,10 +576,11 @@ test("merged catalog normalizes Astra and clones explicit long-context profiles"
   );
   const merged = buildMergedCatalog(native, []);
   const bySlug = new Map(merged.map((model) => [model.slug, model]));
-  const normalizedSol = bySlug.get(nativeSol.slug);
-  const normalizedAstra = bySlug.get(nativeAstra.slug);
+  const normalizedSol = bySlug.get("gpt-6.2-sol");
+  const normalizedAstra = bySlug.get("gpt-6.3-astra");
   assert.equal(normalizedSol.context_window, 509_250);
   assert.equal(normalizedSol.auto_compact_token_limit, 364_000);
+  assert.equal(bySlug.has(nativeAstra.slug), false);
   assert.equal(normalizedAstra.context_window, 509_250);
   assert.equal(normalizedAstra.max_context_window, 872_000);
   assert.equal(normalizedAstra.auto_compact_token_limit, 364_000);
@@ -632,7 +596,7 @@ test("merged catalog normalizes Astra and clones explicit long-context profiles"
   ]) {
     assert.equal(normalizedAstra[field], false, field);
   }
-  assert.equal(NATIVE_PROFILE_MANIFEST.version, 3);
+  assert.equal(NATIVE_PROFILE_MANIFEST.version, 4);
   assert.equal(NATIVE_PROFILE_MANIFEST.profiles.length, 2);
 
   const mutableFields = new Set([
@@ -674,16 +638,16 @@ test("merged catalog normalizes Astra and clones explicit long-context profiles"
     }
   }
   assert.match(
-    bySlug.get("native-profile/gpt-6-astra-1m").display_name,
-    /Astra 1M \(Experimental\)/,
+    bySlug.get("native-profile/gpt-6.3-astra-1m").display_name,
+    /Astra 1M/,
   );
-  assert.equal(bySlug.get("native-profile/gpt-6-astra-1m").context_window, 1_000_000);
-  assert.equal(bySlug.get("native-profile/gpt-6-astra-1m").auto_compact_token_limit, 850_000);
+  assert.equal(bySlug.get("native-profile/gpt-6.3-astra-1m").context_window, 1_000_000);
+  assert.equal(bySlug.get("native-profile/gpt-6.3-astra-1m").auto_compact_token_limit, 850_000);
   assert.deepEqual(
     merged
       .filter((model) => String(model.slug).startsWith("native-profile/"))
       .map((model) => model.slug),
-    ["native-profile/gpt-6-astra-1m", "native-profile/gpt-6.2-astra-1m"],
+    ["native-profile/gpt-6.3-astra-600k", "native-profile/gpt-6.3-astra-1m"],
   );
   assert.equal(bySlug.has("native-profile/gpt-5.6-sol-600k"), false);
   assert.equal(bySlug.has("native-profile/gpt-5.6-sol-1m"), false);
@@ -715,7 +679,7 @@ test("native profile namespace collisions fail before catalog publication", () =
   assert.throws(
     () =>
       assertNativeProfilesDisjoint(
-        new Map([["native-profile/gpt-6-astra-1m", { provider: "future" }]]),
+        new Map([["native-profile/gpt-6.3-astra-1m", { provider: "future" }]]),
       ),
     /collides with the external model registry/,
   );

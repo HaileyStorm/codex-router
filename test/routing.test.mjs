@@ -1129,8 +1129,8 @@ test("native Astra profiles rewrite only at native normal and compact dispatch",
   try {
     await waitFor(`${routerBase(routerPort)}/models`, router);
     const cases = [
-      ["native-profile/gpt-6-astra-1m", "gpt-6-astra"],
-      ["native-profile/gpt-6.2-astra-1m", "gpt-6.2-astra"],
+      ["native-profile/gpt-6.3-astra-600k", "gpt-6.3-astra"],
+      ["native-profile/gpt-6.3-astra-1m", "gpt-6.3-astra"],
     ].flatMap(([model, wireModel]) => [
       ["/responses", model, "normal", wireModel],
       ["/responses/compact", model,
@@ -1172,7 +1172,7 @@ test("native Astra profiles rewrite only at native normal and compact dispatch",
       method: "POST",
       headers,
       body: JSON.stringify({
-        model: "native-profile/gpt-6-astra-stale",
+        model: "native-profile/gpt-6-astra-1m",
         input: "must fail locally",
       }),
     });

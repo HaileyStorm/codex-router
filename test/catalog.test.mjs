@@ -57,7 +57,7 @@ test("Current picker replaces retired Sol and honors exact native rows", () => {
   const exact = { ...old, slug: "gpt-6.2-sol", description: "account catalog" };
   const synthesized = buildMergedCatalog({ models: [old] }, []);
   assert.deepEqual(synthesized.map(({ slug }) => slug), ["gpt-6.2-sol"]);
-  assert.equal(synthesized[0].default_reasoning_level, "high");
+  assert.equal(synthesized[0].default_reasoning_level, "medium");
   assert.equal(synthesized[0].context_window, 509_250);
   assert.deepEqual(ensureGpt6Successors([old, exact]), [exact]);
 });
@@ -584,7 +584,7 @@ test("merged catalog normalizes Astra and clones explicit long-context profiles"
   assert.equal(normalizedAstra.context_window, 509_250);
   assert.equal(normalizedAstra.max_context_window, 872_000);
   assert.equal(normalizedAstra.auto_compact_token_limit, 364_000);
-  assert.equal(normalizedAstra.default_reasoning_level, "high");
+  assert.equal(normalizedAstra.default_reasoning_level, "medium");
   assert.equal(normalizedAstra.visibility, "list");
   assert.match(normalizedAstra.model_messages.instructions_template, /# Using skills/);
   assert.match(normalizedAstra.model_messages.instructions_template, /# Apps/);

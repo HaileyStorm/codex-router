@@ -493,10 +493,10 @@ function rewriteModelMessages(messages, model) {
 const GPT_6_SUCCESSOR_POLICY = Object.freeze([
   { slug: "gpt-6.3-astra", predecessors: ["gpt-6.2-astra", "gpt-6.1-astra", "gpt-6-astra"],
     displayName: "GPT-6.3 Astra", description: "For complex coding, design, and research.",
-    priority: 1, defaultReasoningLevel: "high", reasoningLevels: ["low", "medium", "high", "xhigh", "max"] },
+    priority: 1, defaultReasoningLevel: "medium", reasoningLevels: ["low", "medium", "high", "xhigh", "max"] },
   { slug: "gpt-6.2-sol", predecessors: ["gpt-6.1-sol", "gpt-6-sol", "gpt-5.6-sol"],
     displayName: "GPT-6.2 Sol", description: "General-purpose coding and everyday work.",
-    priority: 2, defaultReasoningLevel: "high", reasoningLevels: ["low", "medium", "high", "xhigh", "max"] },
+    priority: 2, defaultReasoningLevel: "medium", reasoningLevels: ["low", "medium", "high", "xhigh", "max"] },
   { slug: "gpt-6-luna", predecessors: ["gpt-5.6-luna"],
     displayName: "GPT-6 Luna", description: "Efficient model for frequent, bounded tasks.",
     priority: 3, defaultReasoningLevel: "max" },

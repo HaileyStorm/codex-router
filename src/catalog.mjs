@@ -956,7 +956,23 @@ function main() {
     if (!validNativeCatalog(existing)) throw new Error("Existing model catalog is unavailable.");
     const current = new Set(GPT_6_SUCCESSOR_POLICY.map(({ slug }) => slug));
     const clean = existing.models.filter(({ slug }) => !NATIVE_PROFILE_MANIFEST.profiles.some((profile) => profile.slug === slug));
-    let models = ensureGpt6Successors(clean).map((model) => current.has(model.slug) ? normalizeNativeModel(model) : model);
+    // The existing picker may contain a successor synthesized before the
+    // installed CLI shipped its exact row. Refresh modality metadata rather
+    // than inheriting the old model's capabilities indefinitely. An explicit
+    // account row still takes precedence; this is model metadata, not proof
+    // that a particular upstream session accepts the media.
+    const account = discoveryDisabled() ? undefined : readModelsCache().catalog;
+    const bundled = JSON.parse(runCodex(["debug", "models", "--bundled"], {
+      encoding: "utf8", timeout: 30_000, maxBuffer: 32 * 1024 * 1024,
+    }));
+    if (!validNativeCatalog(bundled)) throw new Error("Bundled model catalog is unavailable.");
+    const nativeBySlug = new Map(mergeNativeCatalogs(account, bundled).models.map((model) => [model.slug, model]));
+    let models = ensureGpt6Successors(clean).map((model) => {
+      if (!current.has(model.slug)) return model;
+      const input = nativeBySlug.get(model.slug)?.input_modalities;
+      return normalizeNativeModel(Array.isArray(input) && input.length
+        ? { ...model, input_modalities: input } : model);
+    });
     for (const slug of current) {
       if (!models.some((model) => model.slug === slug)) throw new Error(`Missing native base for ${slug}; catalog left untouched.`);
     }

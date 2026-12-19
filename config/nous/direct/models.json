@@ -2,11 +2,34 @@
   "version": 1,
   "models": [
     {
+      "slug": "nous/deepseek/deepseek-v4.1-flash-1214",
+      "gatewayModel": "nous-deepseek-v4-1-flash-1214",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "provider": "nous",
+      "listed": true,
+      "displayName": "Nous Direct \u00b7 DeepSeek V4.1 Flash 1214",
+      "description": "Calls DeepSeek V4.1 Flash 1214 directly through the Nous Portal API using the router's strict single-attempt Responses-to-Chat adapter.",
+      "priority": 1,
+      "defaultEffort": "max",
+      "reasoningLevels": [
+        {
+          "effort": "max",
+          "description": "Maximum reasoning depth"
+        }
+      ],
+      "supportsApplyPatchTool": false,
+      "contextWindow": 1048576,
+      "autoCompact": 891289,
+      "inputModalities": [
+        "text"
+      ]
+    },
+    {
       "slug": "nous/deepseek/deepseek-v4.1-flash-1017",
       "gatewayModel": "nous-deepseek-v4-1-flash-1017",
       "upstreamModel": "deepseek/deepseek-v4.1-flash-1017",
       "provider": "nous",
-      "listed": true,
+      "listed": false,
       "displayName": "Nous Direct \u00b7 DeepSeek V4.1 Flash 1017",
       "description": "Calls DeepSeek V4.1 Flash 1017 directly through the Nous Portal API using the router's strict single-attempt Responses-to-Chat adapter.",
       "priority": 1,

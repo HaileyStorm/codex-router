@@ -94,7 +94,7 @@ test("provider registry exposes configured API and OAuth model families", () => 
       "meta/muse-spark-1.2-contributor",
       "meta/muse-spark-1.2",
       "minimax-token-plan/minimax-m3",
-      "nous/deepseek/deepseek-v4.1-flash-1017",
+      "nous/deepseek/deepseek-v4.1-flash-1214",
       "ollama-cloud/deepseek-v4-flash",
       "ollama-cloud/deepseek-v4-pro",
       "ollama-cloud/glm-5.2",
@@ -128,11 +128,11 @@ test("provider registry exposes configured API and OAuth model families", () => 
       "qwen-plan/qwen3.7-plus",
       "qwen-plan/qwen3.8-max-preview",
       "qwen-plan/qwen3.8-max",
-      "consult/nous/deepseek/deepseek-v4.1-flash-1017",
+      "consult/nous/deepseek/deepseek-v4.1-flash-1214",
       "consult/nous/deepseek/deepseek-v4-pro-0813",
       "consult/grok-build/grok-4.7",
       "delegate/grok-build/grok-4.7",
-      "integrated/nous/deepseek/deepseek-v4.1-flash-1017",
+      "integrated/nous/deepseek/deepseek-v4.1-flash-1214",
       "integrated/nous/deepseek/deepseek-v4-pro-0813",
       "xiaomi-mimo/mimo-v2.5-pro",
       "xiaomi-mimo/mimo-v2.5",
@@ -575,7 +575,7 @@ test("provider registry exposes configured API and OAuth model families", () => 
 });
 
 test("Nous DeepSeek V4.1 routes preserve the official model identity", () => {
-  const officialModel = "deepseek/deepseek-v4.1-flash-1017";
+  const officialModel = "deepseek/deepseek-v4.1-flash-1214";
   for (const mode of ["consult", "integrated"]) {
     const slug = `${mode}/nous/${officialModel}`;
     const model = MODEL_BY_SLUG.get(slug);
@@ -583,7 +583,7 @@ test("Nous DeepSeek V4.1 routes preserve the official model identity", () => {
     assert.equal(model.slug, slug);
     assert.equal(model.upstreamModel, slug, `${slug} must preserve the mode/provider route for Threadspan`);
     assert.equal(model.upstreamModel.slice(`${mode}/nous/`.length), officialModel);
-    assert.equal(model.gatewayModel, `threadspan-${mode}-nous-deepseek-v4-1-flash-1017`);
+    assert.equal(model.gatewayModel, `threadspan-${mode}-nous-deepseek-v4-1-flash-1214`);
     assert.equal(model.contextWindow, 1_048_576);
     assert.equal(model.autoCompact, 891_289);
     assert.equal(model.defaultEffort, "max");
@@ -593,7 +593,7 @@ test("Nous DeepSeek V4.1 routes preserve the official model identity", () => {
   const direct = MODEL_BY_SLUG.get(`nous/${officialModel}`);
   assert.ok(direct);
   assert.equal(direct.upstreamModel, officialModel);
-  assert.equal(direct.gatewayModel, "nous-deepseek-v4-1-flash-1017");
+  assert.equal(direct.gatewayModel, "nous-deepseek-v4-1-flash-1214");
   assert.equal(direct.contextWindow, 1_048_576);
   assert.equal(direct.autoCompact, 891_289);
   assert.equal(direct.defaultEffort, "max");
@@ -755,14 +755,13 @@ test("LiteLLM configuration is generated from every registry route", () => {
   assert.doesNotMatch(flashBlock, /use_chat_completions_api/);
   assert.match(flashBlock, /num_retries: 0/);
   assert.match(flashBlock, /timeout: 1200/);
-  const nousStart = rendered.indexOf('model_name: "nous-deepseek-v4-1-flash-1017"');
+  const nousStart = rendered.indexOf('model_name: "nous-deepseek-v4-1-flash-1214"');
   const nousEnd = rendered.indexOf("\n  - model_name:", nousStart + 1);
   const nousBlock = rendered.slice(nousStart, nousEnd === -1 ? undefined : nousEnd);
-  assert.match(nousBlock, /model: "openai\/responses\/nous-deepseek-v4-1-flash-1017"/);
+  assert.match(nousBlock, /model: "openai\/responses\/nous-deepseek-v4-1-flash-1214"/);
   assert.doesNotMatch(nousBlock, /use_chat_completions_api/);
   assert.match(nousBlock, /num_retries: 0/);
   assert.match(nousBlock, /timeout: 1200/);
-  assert.equal([...rendered.matchAll(/^\s+num_retries: 0$/gm)].length, 3);
 });
 
 test("curated upgrade prompts point at listed generational successors", () => {

@@ -125,9 +125,9 @@ Linux installations support the Codex CLI.
 | DeepSeek V4 Pro (API) | `deepseek/deepseek-v4-pro` | DeepSeek API key |
 | Grok Agent | `delegate/grok-build/grok-4.7` | Existing local Threadspan owner session |
 | Grok Consult | `consult/grok-build/grok-4.7` | Existing local Threadspan owner session |
-| Nous Direct · DeepSeek V4.1 Flash | `nous/deepseek/deepseek-v4.1-flash` | `NOUS_API_KEY` in the router process environment |
-| Nous Tools · DeepSeek V4.1 Flash | `integrated/nous/deepseek/deepseek-v4.1-flash` | Existing local Threadspan owner session |
-| Nous Consult · DeepSeek V4.1 Flash | `consult/nous/deepseek/deepseek-v4.1-flash` | Existing local Threadspan owner session |
+| Nous Direct · DeepSeek V4.1 Flash 1214 | `nous/deepseek/deepseek-v4.1-flash-1214` | `NOUS_API_KEY` in the router process environment |
+| Nous Tools · DeepSeek V4.1 Flash 1214 | `integrated/nous/deepseek/deepseek-v4.1-flash-1214` | Existing local Threadspan owner session |
+| Nous Consult · DeepSeek V4.1 Flash 1214 | `consult/nous/deepseek/deepseek-v4.1-flash-1214` | Existing local Threadspan owner session |
 | Nous Tools · DeepSeek V4 Flash/Pro | `integrated/nous/deepseek/deepseek-v4-{flash-0731,pro-0813}` | Existing local Threadspan owner session |
 | Nous Consult · DeepSeek V4 Flash/Pro | `consult/nous/deepseek/deepseek-v4-{flash-0731,pro-0813}` | Existing local Threadspan owner session |
 | Grok Direct | `grok-oauth/grok-4.7` | Official Grok CLI OAuth session |
@@ -187,7 +187,7 @@ models are included only when `codex login status` confirms an OpenAI login.
 
 ### Nous Direct
 
-`nous/deepseek/deepseek-v4.1-flash` uses Max effort and the shared strict
+`nous/deepseek/deepseek-v4.1-flash-1214` uses Max effort and the shared strict
 Responses-to-Chat adapter. Native Codex tools run in the task's assigned workspace;
 bounded implementation tasks can use writable tools. Outbound private-data
 authorization is separate from filesystem permission.

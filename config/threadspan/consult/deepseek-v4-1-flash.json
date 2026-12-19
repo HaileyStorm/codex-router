@@ -2,11 +2,33 @@
   "version": 1,
   "models": [
     {
+      "slug": "consult/nous/deepseek/deepseek-v4.1-flash-1214",
+      "gatewayModel": "threadspan-consult-nous-deepseek-v4-1-flash-1214",
+      "upstreamModel": "consult/nous/deepseek/deepseek-v4.1-flash-1214",
+      "provider": "consult",
+      "listed": true,
+      "displayName": "Nous Consult \u00b7 DeepSeek V4.1 Flash 1214",
+      "description": "Routes externally to a text consultation with DeepSeek V4.1 Flash 1214 through Nous Portal when selected in the native picker.",
+      "priority": 3,
+      "defaultEffort": "max",
+      "reasoningLevels": [
+        {
+          "effort": "max",
+          "description": "Maximum reasoning depth"
+        }
+      ],
+      "contextWindow": 1048576,
+      "autoCompact": 891289,
+      "inputModalities": [
+        "text"
+      ]
+    },
+    {
       "slug": "consult/nous/deepseek/deepseek-v4.1-flash-1017",
       "gatewayModel": "threadspan-consult-nous-deepseek-v4-1-flash-1017",
       "upstreamModel": "consult/nous/deepseek/deepseek-v4.1-flash-1017",
       "provider": "consult",
-      "listed": true,
+      "listed": false,
       "displayName": "Nous Consult \u00b7 DeepSeek V4.1 Flash 1017",
       "description": "Routes externally to a text consultation with DeepSeek V4.1 Flash 1017 through Nous Portal when selected in the native picker.",
       "priority": 3,

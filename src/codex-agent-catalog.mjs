@@ -29,7 +29,7 @@ function tomlString(value) {
 // Only files matching this belong to the sync. Everything else in the agents
 // directory is the user's own and is never read or removed here.
 const MANAGED_AGENT_FILE = /^router-model-[a-z0-9-]+\.toml$/;
-const NOUS_DEEPSEEK_V41_FLASH = "nous/deepseek/deepseek-v4.1-flash-1017";
+const NOUS_DEEPSEEK_V41_FLASH = "nous/deepseek/deepseek-v4.1-flash-1214";
 
 function managedAgentFiles(agentsDir) {
   try {

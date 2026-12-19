@@ -148,8 +148,8 @@ function isolatedRegistry(directory, baseUrl, credentialOverrides = {}) {
       ],
       models: [
         {
-          slug: "nous/deepseek/deepseek-v4.1-flash-1017",
-          gatewayModel: "nous-deepseek-v4-1-flash-1017",
+          slug: "nous/deepseek/deepseek-v4.1-flash-1214",
+          gatewayModel: "nous-deepseek-v4-1-flash-1214",
           upstreamModel: MODEL.upstreamModel,
           provider: "nous",
           listed: false,
@@ -182,7 +182,7 @@ test("Nous Direct translates exact max-effort request and complete multi-tool re
   const firstResult = '{"ok":true,"bytes":12}';
   const secondResult = "RAW RESULT\nWITH NEWLINE";
   const payload = {
-    model: "nous-deepseek-v4-1-flash-1017",
+    model: "nous-deepseek-v4-1-flash-1214",
     instructions: "Follow the operator's exact request.",
     reasoning: { effort: "max" },
     max_output_tokens: 200000,
@@ -359,6 +359,18 @@ test("Nous Direct rejects malformed or unknown replay instead of repairing it", 
     () => toNousChatRequest({ input: "hi", parallel_tool_calls: "yes" }, MODEL.upstreamModel),
     /parallel_tool_calls must be boolean/,
   );
+});
+
+test("Nous Direct replays long histories without counting earlier calls against the next turn", () => {
+  const input = [{ type: "message", role: "user", content: "inspect" }];
+  for (let i = 0; i < 20; i++) {
+    if (i % 2) input.push({ type: "message", role: "assistant", content: "checking" });
+    input.push({ type: "function_call", name: "inspect", call_id: "id_" + i, arguments: "{}" },
+      { type: "function_call_output", call_id: "id_" + i, output: String(i) });
+  }
+  const messages = responsesInputToNousMessages(input);
+  assert.deepEqual(messages.filter(m => m.role === "tool").map(m => m.content),
+    Array.from({ length: 20 }, (_, i) => String(i)));
 });
 
 test("Nous Direct preserves readable foreign reasoning as assistant context", () => {
@@ -1037,7 +1049,7 @@ test("API forwarder refuses a noncanonical Nous origin before attaching the prov
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "responses/nous-deepseek-v4-1-flash-1017",
+        model: "responses/nous-deepseek-v4-1-flash-1214",
         input: [{ type: "message", role: "user", content: [{ type: "input_text", text: "hello" }] }],
         stream: true,
         reasoning: { effort: "max" },
@@ -1086,7 +1098,7 @@ test("API forwarder rejects file-backed Nous metadata before credential lookup o
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "responses/nous-deepseek-v4-1-flash-1017",
+        model: "responses/nous-deepseek-v4-1-flash-1214",
         input: "hello",
       }),
     });
@@ -1126,7 +1138,7 @@ test("API forwarder reports a host-gate failure before provider contact", async 
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "responses/nous-deepseek-v4-1-flash-1017",
+        model: "responses/nous-deepseek-v4-1-flash-1214",
         input: "hello",
         reasoning: { effort: "max" },
       }),
@@ -1299,7 +1311,7 @@ test("router leaves Nous reasoning intact, flattens namespace tools, and cannot 
       method: "POST",
       headers: { Authorization: "Bearer caller-session", "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: "nous/deepseek/deepseek-v4.1-flash-1017",
+        model: "nous/deepseek/deepseek-v4.1-flash-1214",
         stream: true,
         reasoning: { effort: "max" },
         input: [
@@ -1341,9 +1353,9 @@ test("router leaves Nous reasoning intact, flattens namespace tools, and cannot 
   }
 });
 
-test("Nous 1017 accepts only its exact canonical completion and retains the hidden predecessor binding", () => {
+test("Nous 1214 accepts only its exact canonical completion and retains the hidden predecessor binding", () => {
   const adapted = completionToResponsesBody(
-    completion({role: "assistant", content: "ok"}, {model: "deepseek/deepseek-v4.1-flash-20261017"}),
+    completion({role: "assistant", content: "ok"}, {model: "deepseek/deepseek-v4.1-flash-20261214"}),
     MODEL.upstreamModel, false, {internalKey: INTERNAL_ROUTER_KEY},
   );
   assert.equal(JSON.parse(adapted.body).model, MODEL.upstreamModel);

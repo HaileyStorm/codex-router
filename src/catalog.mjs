@@ -582,6 +582,16 @@ function normalizeNativeModel(model) {
     next.context_window = GPT_CLIENT_CONTEXT_WINDOW;
     next.auto_compact_token_limit = GPT_CLIENT_AUTO_COMPACT_TOKEN_LIMIT;
   }
+  if (model.slug === "gpt-6.1-terra") {
+    const levels = model.supported_reasoning_levels?.filter(({ effort }) =>
+      ["xhigh", "max", "ultra"].includes(effort));
+    if (levels?.length) {
+      next.supported_reasoning_levels = levels;
+      next.default_reasoning_level = ["xhigh", "max", "ultra"].find(e => levels.some(l => l.effort === e));
+    } else {
+      next.visibility = "hide";
+    }
+  }
   const successorPolicy = GPT_6_SUCCESSOR_POLICY.find(({ slug }) => slug === String(model.slug));
   if (successorPolicy) {
     // Keep an account-aware native cap when it is present. The API model's
@@ -951,6 +961,20 @@ function main() {
   assertStateOwnership("write the Codex model catalog");
   // Apply the same family policy to an installed picker without re-fetching
   // account data or rewriting unrelated rows, credentials, or settings.
+  if (process.argv.includes("--update-nous-terra-picker")) {
+    const existing = JSON.parse(readFileSync(MERGED_CATALOG_PATH, "utf8"));
+    if (!validNativeCatalog(existing)) throw new Error("Existing model catalog is unavailable.");
+    const models = existing.models.map(row => {
+      if (row.slug === "gpt-6.1-terra") return normalizeNativeModel(row);
+      if (!/^(?:(?:integrated|consult)\/)?nous\/deepseek\/deepseek-v4\.1-flash-1017$/.test(row.slug)) return row;
+      const target = MODEL_BY_SLUG.get(row.slug.replace(/1017$/, "1214"));
+      if (!target) throw new Error("Missing Flash 1214 registry entry.");
+      return routedModel(row, target);
+    });
+    if (new Set(models.map(m => m.slug)).size !== models.length) throw new Error("Duplicate model");
+    atomicJson(MERGED_CATALOG_PATH, { ...existing, models });
+    return;
+  }
   if (process.argv.includes("--update-gpt-picker")) {
     const existing = JSON.parse(readFileSync(MERGED_CATALOG_PATH, "utf8"));
     if (!validNativeCatalog(existing)) throw new Error("Existing model catalog is unavailable.");
@@ -968,6 +992,7 @@ function main() {
     if (!validNativeCatalog(bundled)) throw new Error("Bundled model catalog is unavailable.");
     const nativeBySlug = new Map(mergeNativeCatalogs(account, bundled).models.map((model) => [model.slug, model]));
     let models = ensureGpt6Successors(clean).map((model) => {
+      if (model.slug === "gpt-6.1-terra") return normalizeNativeModel(model);
       if (!current.has(model.slug)) return model;
       const input = nativeBySlug.get(model.slug)?.input_modalities;
       return normalizeNativeModel(Array.isArray(input) && input.length

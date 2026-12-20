@@ -1834,6 +1834,11 @@ function extractResponseText(payload) {
   return text.join("\n");
 }
 
+function routedResponsesTarget(route) {
+  // Keep the authenticated Nous adapter and its typed errors on both paths.
+  return isNousDirectRoute(route) ? loopback(PORTS.api, "/v1/responses") : GATEWAY_BASE + "/responses";
+}
+
 async function summarize(request, payload, route, signal, beforeFetch) {
   const originalInput = Array.isArray(payload.input) ? payload.input : [];
   // Compaction replays the whole conversation, so any image still in it would
@@ -1891,12 +1896,16 @@ async function summarize(request, payload, route, signal, beforeFetch) {
       toolResultAging: aged.stats,
     };
   }
-  const upstream = await fetch(`${GATEWAY_BASE}/responses`, {
+  const upstream = await fetch(routedResponsesTarget(route), {
     method: "POST",
     headers,
     body: routedBody,
     signal,
   });
+  if (!upstream.ok && isNousDirectRoute(route)) {
+    const failure = await nousGatewayFailure(upstream);
+    return { ok: false, status: failure.status, payload: failure.body, toolResultAging: aged.stats };
+  }
   const bytes = Buffer.from(await upstream.arrayBuffer());
   if (bytes.length > 32 * 1024 * 1024) {
     return {
@@ -2431,10 +2440,7 @@ async function handleResponses(request, response, requestUrl) {
         delete routed.reasoning_effort;
       }
       if (provider?.id === "fireworks") delete routed.web_search_options;
-      // LiteLLM wraps the local adapter's typed pre-contact errors.
-      target = isNousDirectRoute(route)
-        ? loopback(PORTS.api, "/v1/responses")
-        : GATEWAY_BASE + "/responses";
+      target = routedResponsesTarget(route);
       headers = routedHeaders();
       routedBody = Buffer.from(JSON.stringify(routed), "utf8");
     } else {

@@ -363,6 +363,15 @@ test("Nous Direct rejects malformed or unknown replay instead of repairing it", 
 
 import { nousPacer } from "../src/nous-direct.mjs";
 
+test("a window-sized Flash turn waits past the full reset even after slow inference", () => {
+  const p = nousPacer();
+  const headers = new Headers({"x-ratelimit-remaining-tokens":"0", "x-ratelimit-limit-tokens":"720000",
+    "x-ratelimit-reset-tokens":"49s", "x-ratelimit-reset-requests":"60s"});
+  p.observe({status:200, started:0, now:75000, tokens:724812, headers});
+  assert.ok(p.waitMs(135000) > 0);
+  assert.equal(p.waitMs(140000), 0);
+});
+
 test("Nous pacing respects depleted tokens, Retry-After and exponential cooldown", () => {
   const p = nousPacer();
   const headers = new Headers({"x-ratelimit-limit-requests":"180", "x-ratelimit-remaining-requests":"177",

@@ -1089,6 +1089,11 @@ export function nousPacer() {
         if (window?.remaining < need && window.resetAt)
           next = Math.max(next, Date.parse(window.resetAt) + 1000);
       }
+      // A depleted token bucket can advertise a partial refill before the
+      // request window resets. A near-window-sized turn needs a full refill.
+      if (budget?.remaining === 0 && lastTokens >= 0.9 * tpm) {
+        next = Math.max(next, now + 65_000, (Date.parse(requests?.resetAt) || 0) + 5000);
+      }
       if (status === 429) {
         const backoff = Math.min(120000, 15000 * 2 ** Math.min(failures++, 3));
         next = Math.max(next, now + backoff, Date.parse(retryAt) || 0);

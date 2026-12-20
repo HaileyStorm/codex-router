@@ -965,6 +965,9 @@ function main() {
     const existing = JSON.parse(readFileSync(MERGED_CATALOG_PATH, "utf8"));
     if (!validNativeCatalog(existing)) throw new Error("Existing model catalog is unavailable.");
     const models = existing.models.map(row => {
+      if (row.slug === "nous/deepseek/deepseek-v4.1-flash-1214") {
+        return { ...row, auto_compact_token_limit: MODEL_BY_SLUG.get(row.slug).autoCompact };
+      }
       if (row.slug === "gpt-6.1-terra") return normalizeNativeModel(row);
       if (!/^(?:(?:integrated|consult)\/)?nous\/deepseek\/deepseek-v4\.1-flash-1017$/.test(row.slug)) return row;
       const target = MODEL_BY_SLUG.get(row.slug.replace(/1017$/, "1214"));

@@ -595,7 +595,7 @@ test("Nous DeepSeek V4.1 routes preserve the official model identity", () => {
   assert.equal(direct.upstreamModel, officialModel);
   assert.equal(direct.gatewayModel, "nous-deepseek-v4-1-flash-1214");
   assert.equal(direct.contextWindow, 1_048_576);
-  assert.equal(direct.autoCompact, 891_289);
+  assert.equal(direct.autoCompact, 450_000);
   assert.equal(direct.defaultEffort, "max");
   assert.deepEqual(direct.reasoningLevels, [{ effort: "max", description: "Maximum reasoning depth" }]);
   assert.equal(direct.compHash, undefined);

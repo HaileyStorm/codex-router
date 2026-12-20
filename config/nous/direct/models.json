@@ -19,7 +19,7 @@
       ],
       "supportsApplyPatchTool": false,
       "contextWindow": 1048576,
-      "autoCompact": 891289,
+      "autoCompact": 450000,
       "inputModalities": [
         "text"
       ]

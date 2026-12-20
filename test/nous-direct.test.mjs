@@ -380,6 +380,17 @@ test("Nous pacing respects depleted tokens, Retry-After and exponential cooldown
   assert.equal(failure(200000,"1"),15000);
 });
 
+test("Nous carries native Goal context after a completed call, never as its result", () => {
+  const call = { type: "function_call", call_id: "c", name: "create_goal", arguments: "{}" };
+  const result = { type: "function_call_output", call_id: "c", output: "created" };
+  const goal = { type: "function_call_output", namespace: "agent", name: "goal_objective", output: "Inspect logs" };
+  const messages = responsesInputToNousMessages([call, result, goal]);
+  assert.equal(messages.at(-1).role, "user");
+  assert.ok(messages.at(-1).content.endsWith(goal.output));
+  assert.throws(() => responsesInputToNousMessages([call, goal]), /call order/);
+  assert.throws(() => responsesInputToNousMessages([{...goal, namespace: "unknown"}]), /orphan/);
+});
+
 test("Nous Direct preserves incoming task attribution without accepting orphan tool results", () => {
   const item = {type: "function_call_output", namespace: "codex_app", name: "create_thread",
     output: "<codex_delegation><source_thread_id>other</source_thread_id><input>read</input></codex_delegation>"};

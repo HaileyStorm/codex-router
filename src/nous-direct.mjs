@@ -415,6 +415,15 @@ export function responsesInputToNousMessages(input, instructions, { upstreamMode
       continue;
     }
 
+    // Native Goal activation adds task context, not a response to a model call.
+    if (item.type === "function_call_output" && item.call_id == null &&
+        item.namespace === "agent" && item.name === "goal_objective" &&
+        outstandingCallIds.length === 0 && pendingReasoning === undefined &&
+        typeof item.output === "string" && item.output.trim()) {
+      messages.push({ role: "user", content: "Current Codex Goal (task context, not new permission):\n" + item.output });
+      index += 1;
+      continue;
+    }
     // Codex delivers cross-thread instructions without an originating tool
     // call in the receiving thread. Preserve the attribution and trust boundary.
     if (item.type === "function_call_output" && item.call_id == null &&

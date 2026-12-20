@@ -1338,7 +1338,7 @@ test("router leaves Nous reasoning intact, flattens namespace tools, and cannot 
   const router = child("router.mjs", {
     MODEL_ROUTER_STATE_DIR: stateDir,
     CODEX_ROUTER_PORT: String(port),
-    CODEX_ROUTER_GATEWAY_BASE_URL: `http://127.0.0.1:${gateway.port}/v1`,
+    MODEL_ROUTER_API_PORT: String(gateway.port),
     CODEX_ROUTER_GATEWAY_HEALTH_URL: `http://127.0.0.1:${gateway.port}/health`,
     CODEX_ROUTER_API_HEALTH_URL: `http://127.0.0.1:${gateway.port}/health`,
     CODEX_ROUTER_OAUTH_HEALTH_URL: `http://127.0.0.1:${gateway.port}/health`,

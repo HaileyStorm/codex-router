@@ -871,7 +871,8 @@ export function createNousHostGateFetch({
 
       await waitUntil(
         session.waitReady(),
-        deadline,
+        // Bound readiness separately from the provider inference timeout.
+        Math.min(deadline, Date.now() + 45_000),
         () => {
           session.fail("nous_host_gate_timeout");
           session.terminate();

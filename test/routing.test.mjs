@@ -557,7 +557,7 @@ test("router preserves the bounded Nous no-resend error contract across the gate
   const routerPort = await openPort();
   const router = run("router.mjs", {
     CODEX_ROUTER_PORT: String(routerPort),
-    CODEX_ROUTER_GATEWAY_BASE_URL: `http://127.0.0.1:${gateway.port}/v1`,
+    MODEL_ROUTER_API_PORT: String(gateway.port),
     CODEX_ROUTER_QUIET: "1",
   });
   const request = () => fetch(`${routerBase(routerPort)}/responses`, {
@@ -618,7 +618,7 @@ test("Nous postcontact translation does not demote an experimental subagent", as
   const routerPort = await openPort();
   const router = run("router.mjs", {
     CODEX_ROUTER_PORT: String(routerPort),
-    CODEX_ROUTER_GATEWAY_BASE_URL: `http://127.0.0.1:${gateway.port}/v1`,
+    MODEL_ROUTER_API_PORT: String(gateway.port),
     MODEL_ROUTER_SUBAGENT_PROOFS: proofsPath,
     CODEX_ROUTER_QUIET: "1",
   });

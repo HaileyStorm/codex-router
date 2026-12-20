@@ -1098,7 +1098,24 @@ export function nousPacer() {
 }
 const portalPacer = nousPacer();
 
-export async function dispatchNousDirect({
+// Serialize locally so pacing and local contention happen before the host lease.
+let portalQueue = Promise.resolve();
+export async function dispatchNousDirect(options) {
+  if (options.fetchImpl !== undefined) return dispatchOnce(options);
+  const run = async () => {
+    const { signal } = options;
+    signal?.throwIfAborted();
+    const wait = portalPacer.waitMs(Date.now());
+    if (wait > 0) await delayNous(wait, undefined, { signal });
+    signal?.throwIfAborted();
+    return dispatchOnce(options);
+  };
+  const result = portalQueue.then(run);
+  portalQueue = result.then(() => {}, () => {});
+  return result;
+}
+
+async function dispatchOnce({
   payload,
   model,
   provider,
@@ -1133,8 +1150,6 @@ export async function dispatchNousDirect({
     ? createNousHostGateFetch({
         fetchImpl: async (...args) => {
           const signal = args[1].signal;
-          const wait = portalPacer.waitMs(Date.now());
-          if (wait > 0) await delayNous(wait, undefined, { signal });
           signal.throwIfAborted();
           providerFetchStarted = true;
           const started = dispatchStart = Date.now();
@@ -1159,7 +1174,10 @@ export async function dispatchNousDirect({
     });
   } catch (error) {
     if (isNousHostGateError(error)) {
-      if (!providerFetchStarted) throw hostGatePrecontactError();
+      if (!providerFetchStarted) {
+        console.warn("[nous-direct] before contact:", /^nous_host_gate_[a-z_]+$/.test(error.code) ? error.code : "lease failure");
+        throw hostGatePrecontactError();
+      }
       throw reconcileError(
         "Nous Direct host provider lease failed after provider contact; reconcile before resending.",
         "nous_direct_host_gate_reconcile_required",

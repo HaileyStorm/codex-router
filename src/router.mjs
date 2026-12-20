@@ -2431,7 +2431,10 @@ async function handleResponses(request, response, requestUrl) {
         delete routed.reasoning_effort;
       }
       if (provider?.id === "fireworks") delete routed.web_search_options;
-      target = `${GATEWAY_BASE}/responses`;
+      // LiteLLM wraps the local adapter's typed pre-contact errors.
+      target = isNousDirectRoute(route)
+        ? loopback(PORTS.api, "/v1/responses")
+        : GATEWAY_BASE + "/responses";
       headers = routedHeaders();
       routedBody = Buffer.from(JSON.stringify(routed), "utf8");
     } else {

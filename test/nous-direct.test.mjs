@@ -361,6 +361,25 @@ test("Nous Direct rejects malformed or unknown replay instead of repairing it", 
   );
 });
 
+import { nousPacer } from "../src/nous-direct.mjs";
+
+test("Nous pacing respects depleted tokens, Retry-After and exponential cooldown", () => {
+  const p = nousPacer();
+  const headers = new Headers({"x-ratelimit-limit-requests":"180", "x-ratelimit-remaining-requests":"177",
+    "x-ratelimit-limit-tokens":"720000","x-ratelimit-remaining-tokens":"0","x-ratelimit-reset-tokens":"10.35s"});
+  p.observe({status:200, started:0, now:18881, tokens:297925, headers});
+  assert.equal(p.waitMs(18881), 11350);
+  const failure = (now, retry) => {
+    p.observe({status:429, started:now, now, headers:new Headers({"retry-after":retry})});
+    return p.waitMs(now);
+  };
+  assert.equal(failure(40000,"45"),45000);
+  assert.equal(failure(90000,"1"),30000);
+  assert.equal(failure(125000,"1"),60000);
+  p.observe({status:200, started:190000, now:191000, tokens:100});
+  assert.equal(failure(200000,"1"),15000);
+});
+
 test("Nous Direct preserves incoming task attribution without accepting orphan tool results", () => {
   const item = {type: "function_call_output", namespace: "codex_app", name: "create_thread",
     output: "<codex_delegation><source_thread_id>other</source_thread_id><input>read</input></codex_delegation>"};
@@ -1294,6 +1313,11 @@ test("router leaves Nous reasoning intact, flattens namespace tools, and cannot 
       return;
     }
     gatewayRequests.push(await requestJson(request));
+    if (gatewayRequests.length === 2) {
+      response.writeHead(429, { "Content-Type": "application/json" });
+      response.end(JSON.stringify({ error: { message: "private gateway text" } }));
+      return;
+    }
     response.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8" });
     response.end(emptySse);
   });
@@ -1359,6 +1383,18 @@ test("router leaves Nous reasoning intact, flattens namespace tools, and cannot 
       type: "object",
       properties: { target: { type: "string" } },
     });
+    const limited = await fetch(callerBaseUrl(port, CALLER_KEY) + "/responses", {
+      method: "POST", headers: { Authorization: "Bearer caller-session", "Content-Type": "application/json" },
+      body: JSON.stringify({ model: NOUS_MODEL_SLUG, input: "distinct request" }),
+    });
+    const { error } = await limited.json();
+    assert.equal(limited.status, 400);
+    assert.equal(error.original_http_status, 429);
+    assert.match(error.message, /rate limited/);
+    assert.doesNotMatch(error.message, /private/);
+    assert.equal(error.no_resend, true);
+    assert.equal(error.retryable, false);
+    assert.equal(gatewayRequests.length, 2);
   } finally {
     await stopChild(router);
     await closeServer(gateway.server);

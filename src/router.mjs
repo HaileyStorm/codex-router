@@ -494,7 +494,9 @@ function unknownNousGatewayFailure(status) {
         retryable: false,
         no_resend: true,
         ...(validNousOriginalStatus(status) ? { original_http_status: status } : {}),
-        message: "Nous Direct gateway returned an unrecognized failure; reconcile before resending.",
+        message: status === 429
+          ? "Nous Direct rate limited (HTTP 429). Backoff applied to new requests. No automatic resend."
+          : "Nous Direct gateway returned an unrecognized failure; reconcile before resending.",
       },
     },
   };
@@ -510,6 +512,9 @@ async function nousGatewayFailure(upstream) {
     return unknownNousGatewayFailure(upstream.status);
   }
   const recognized = recognizedNousGatewayError(parsed, upstream.status);
+  if (recognized?.error.original_http_status === 429 && recognized.error.type === NOUS_DIRECT_RECONCILE_ERROR_TYPE) {
+    return unknownNousGatewayFailure(429);
+  }
   return recognized
     ? { status: upstream.status, body: recognized }
     : unknownNousGatewayFailure(upstream.status);

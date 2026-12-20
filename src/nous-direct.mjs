@@ -1058,6 +1058,37 @@ function decodeUpstreamUtf8(bytes) {
   }
 }
 
+import { setTimeout as delayNous } from "node:timers/promises";
+import { parseRateLimitHeaders } from "./rate-limit-headers.mjs";
+
+// Within the existing single-attempt host lease. No prompts or keys retained.
+// Defaults from the Windows Portal response; prefer the live account limits.
+export function nousPacer() {
+  let next = 0, failures = 0, rpm = 180, tpm = 720000, lastTokens = 0;
+  return {
+    waitMs(now) { return Math.max(0, next - now); },
+    observe({ status, headers, started, now, tokens }) {
+      let limits;
+      try { limits = parseRateLimitHeaders(headers, { now }); } catch { /* malformed reset */ }
+      const { requests, tokens: budget, retryAt } = limits || {};
+      if (requests?.limit > 0) rpm = requests.limit;
+      if (budget?.limit > 0) tpm = budget.limit;
+      if (Number.isFinite(tokens) && tokens > 0) lastTokens = tokens;
+      // Leave headroom for the growing context; include generation time.
+      next = Math.max(next, started + Math.ceil(60000 * Math.max(1 / rpm, 1.1 * lastTokens / tpm)));
+      for (const [window, need] of [[requests, 1], [budget, Math.max(1, lastTokens)]]) {
+        if (window?.remaining < need && window.resetAt)
+          next = Math.max(next, Date.parse(window.resetAt) + 1000);
+      }
+      if (status === 429) {
+        const backoff = Math.min(120000, 15000 * 2 ** Math.min(failures++, 3));
+        next = Math.max(next, now + backoff, Date.parse(retryAt) || 0);
+      } else if (status === 200) failures = 0;
+    },
+  };
+}
+const portalPacer = nousPacer();
+
 export async function dispatchNousDirect({
   payload,
   model,
@@ -1087,12 +1118,20 @@ export async function dispatchNousDirect({
     }
     throw error;
   }
+  let dispatchStart;
   let providerFetchStarted = fetchImpl !== undefined;
   const requestFetch = fetchImpl === undefined
     ? createNousHostGateFetch({
         fetchImpl: async (...args) => {
+          const signal = args[1].signal;
+          const wait = portalPacer.waitMs(Date.now());
+          if (wait > 0) await delayNous(wait, undefined, { signal });
+          signal.throwIfAborted();
           providerFetchStarted = true;
-          return fetch(...args);
+          const started = dispatchStart = Date.now();
+          const result = await fetch(...args);
+          portalPacer.observe({ status: result.status, headers: result.headers, started, now: Date.now() });
+          return result;
         },
       })
     : fetchImpl;
@@ -1160,6 +1199,11 @@ export async function dispatchNousDirect({
       responseError("Nous Direct returned invalid JSON.", "nous_direct_invalid_json"),
       upstream.status,
     );
+  }
+  if (fetchImpl === undefined) {
+    const usage = completion?.usage;
+    const tokens = usage?.total_tokens ?? (usage?.prompt_tokens + usage?.completion_tokens);
+    portalPacer.observe({ status: upstream.status, headers: upstream.headers, started: dispatchStart, now: Date.now(), tokens });
   }
   let adapted;
   try {

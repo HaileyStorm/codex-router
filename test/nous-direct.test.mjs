@@ -361,6 +361,19 @@ test("Nous Direct rejects malformed or unknown replay instead of repairing it", 
   );
 });
 
+test("Nous Direct preserves incoming task attribution without accepting orphan tool results", () => {
+  const item = {type: "function_call_output", namespace: "codex_app", name: "create_thread",
+    output: "<codex_delegation><source_thread_id>other</source_thread_id><input>read</input></codex_delegation>"};
+  const [msg] = responsesInputToNousMessages([item]);
+  const chat = toNousChatRequest({input: [item], tools: [{type: "web_search"},
+    {type: "function", name: "local_read", parameters: {type: "object"}}]}, MODEL.upstreamModel);
+  assert.deepEqual(chat.tools.map(t => t.function.name), ["local_read"]);
+  assert.equal(msg.role, "user");
+  assert.ok(msg.content.endsWith(item.output));
+  assert.throws(() => responsesInputToNousMessages([{...item, call_id: "missing"}]), /orphan/);
+  assert.throws(() => responsesInputToNousMessages([{...item, name: "other"}]), /orphan/);
+});
+
 test("Nous Direct replays long histories without counting earlier calls against the next turn", () => {
   const input = [{ type: "message", role: "user", content: "inspect" }];
   for (let i = 0; i < 20; i++) {

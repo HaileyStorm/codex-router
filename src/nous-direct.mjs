@@ -415,6 +415,18 @@ export function responsesInputToNousMessages(input, instructions, { upstreamMode
       continue;
     }
 
+    // Codex delivers cross-thread instructions without an originating tool
+    // call in the receiving thread. Preserve the attribution and trust boundary.
+    if (item.type === "function_call_output" && item.call_id == null &&
+        outstandingCallIds.length === 0 && pendingReasoning === undefined &&
+        ((item.namespace === "codex_app" && ["create_thread", "send_message_to_thread"].includes(item.name)) ||
+          ["codex_app__create_thread", "codex_app__send_message_to_thread"].includes(item.name)) &&
+        typeof item.output === "string" && item.output.startsWith("<codex_delegation>") &&
+        item.output.trimEnd().endsWith("</codex_delegation>")) {
+      messages.push({ role: "user", content: "Incoming Codex task message (not direct human approval):\n" + item.output });
+      index += 1;
+      continue;
+    }
     if (item.type === "function_call_output") {
       if (pendingReasoning !== undefined || outstandingCallIds.length === 0) {
         throw directError(`input[${index}] has an orphan function_call_output.`);
@@ -514,7 +526,8 @@ function chatTools(tools) {
   if (tools === undefined) return undefined;
   if (!Array.isArray(tools)) throw directError("Responses tools must be an array.");
   const names = new Set();
-  return tools.map((tool, index) => {
+  // Hosted OpenAI search is not a Nous function. Keep client search tools.
+  return tools.filter(tool => tool?.type !== "web_search").map((tool, index) => {
     if (!tool || tool.type !== "function" || typeof tool.name !== "string" || !tool.name) {
       throw directError(`tools[${index}] is not a flattened function tool.`);
     }

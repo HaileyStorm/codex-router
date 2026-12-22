@@ -1175,7 +1175,9 @@ async function generate(options, pacer) {
         return response;
       }
     } catch (error) {
-      if (!agent || retry >= 2 || signal?.aborted) throw error;
+      // Local readiness can time out even for compaction or a tool-free
+      // turn. No fetch started, so reacquiring cannot duplicate inference.
+      if (retry >= 2 || signal?.aborted || (!agent && attempt.reason !== "lease_timeout")) throw error;
       if (error.originalHttpStatus === 200 && recoverableReplies.has(error.code)) {
         if (error.code === "nous_direct_length") {
           if (budget >= ceiling) throw error;
@@ -1247,6 +1249,7 @@ async function dispatchOnce({
     if (isNousHostGateError(error)) {
       if (dispatchStart === undefined) {
         console.warn("[nous-direct] before contact:", /^nous_host_gate_[a-z_]+$/.test(error.code) ? error.code : "lease failure");
+        if (error.code === "nous_host_gate_timeout") attempt.reason = "lease_timeout";
         throw hostGatePrecontactError();
       }
       // A failed lease release is never a transport retry. The gate emits

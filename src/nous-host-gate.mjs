@@ -357,6 +357,9 @@ class LeaseSession {
   terminate() {
     if (this.#terminated) return;
     this.#terminated = true;
+    // A Windows launcher can exit before its helper. Close our end of
+    // stdin so a late-ready helper sees EOF instead of holding the mutex.
+    if (!this.ready) this.#child?.stdin?.destroy?.();
     safeKill(this.#child);
   }
 

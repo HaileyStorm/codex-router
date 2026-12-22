@@ -1166,7 +1166,7 @@ async function generate(options, pacer) {
     const wait = Math.max(backoff, pacer.waitMs(Date.now())) + (retry ? Math.ceil(Math.random() * 1000) : 0);
     if (wait > 0) await sleep(wait, undefined, { signal });
     signal?.throwIfAborted();
-    const attempt = { pacer, budget };
+    const attempt = { pacer, budget, retry };
     let response;
     try {
       response = await dispatchOnce(options, attempt);
@@ -1231,7 +1231,12 @@ async function dispatchOnce({
     attempt.pacer.observe({ status: result.status, headers: result.headers, started: dispatchStart, now: Date.now() });
     return result;
   };
-  const requestFetch = fetchImpl === undefined ? createNousHostGateFetch({ fetchImpl: send }) : send;
+  const requestFetch = fetchImpl === undefined ? createNousHostGateFetch({
+    fetchImpl: send,
+    // On a slow Windows host, restarting every 45s can prevent a single
+    // launcher from ever finishing. Give the first one a longer runway.
+    slowStart: process.platform === "win32" && attempt.retry === 0,
+  }) : send;
   let upstream;
   try {
     upstream = await requestFetch(`${resolvedBaseUrl}/chat/completions`, {

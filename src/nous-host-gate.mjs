@@ -823,6 +823,7 @@ export function createNousHostGateFetch({
   fetchImpl = fetch,
   spawnImpl = nodeSpawn,
   timeoutMs = NOUS_HOST_GATE_DEFAULT_TIMEOUT_MS,
+  slowStart = false,
 } = {}) {
   if (typeof fetchImpl !== "function") throw new TypeError("fetchImpl must be a function.");
   if (typeof spawnImpl !== "function") throw new TypeError("spawnImpl must be a function.");
@@ -847,7 +848,8 @@ export function createNousHostGateFetch({
 
     let child;
     let succeeded = false;
-    const deadline = Date.now() + timeout;
+    const started = Date.now();
+    const deadline = started + timeout;
     let deadlineTimer;
     try {
       const command = buildDefaultNousHostGateCommand({
@@ -875,7 +877,7 @@ export function createNousHostGateFetch({
       await waitUntil(
         session.waitReady(),
         // Bound readiness separately from the provider inference timeout.
-        Math.min(deadline, Date.now() + 45_000),
+        Math.min(deadline, started + (slowStart ? 135_000 : 45_000)),
         () => {
           session.fail("nous_host_gate_timeout");
           session.terminate();
@@ -885,6 +887,8 @@ export function createNousHostGateFetch({
         throw gateError("nous_host_gate_aborted");
       }
 
+      const readyMs = Date.now() - started;
+      if (readyMs >= 10_000) console.warn("[nous-direct] lease ready ms:", readyMs);
       let upstream;
       try {
         const requestInit = init === undefined ? { signal: controller.signal } : {
@@ -952,6 +956,9 @@ export function createNousHostGateFetch({
       succeeded = true;
       return completed;
     } catch (error) {
+      if (!session?.ready && error?.code === "nous_host_gate_timeout") {
+        console.warn("[nous-direct] lease readiness timeout ms:", Date.now() - started);
+      }
       let finalError = error instanceof NousHostGateError
         ? error
         : gateError("nous_host_gate_reconcile_required");

@@ -203,6 +203,8 @@ errors, 429/500/502/503/504 or an unusable reply, with exponential backoff,
 jitter and provider cooldowns. Each attempt takes a fresh lease and may incur
 inference cost. A length stop can expand the initial 65,536-token budget up to
 the caller's limit or 131,072, whichever is smaller. No tools run in the adapter.
+Windows allows 135 seconds for initial lease readiness and 45 seconds on
+subsequent attempts. Slow readiness is logged without request content.
 If the local helper times out before starting a fetch, even a non-agent request
 can reacquire its lease within the same two-retry limit. This never resends a
 generation. Cancellation, access or payment errors, uncertain lease release, delivery to

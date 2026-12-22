@@ -675,6 +675,8 @@ export const NOUS_REPLY_FAILURES = Object.freeze({
   nous_direct_body_read: "The Nous reply could not be read completely.",
   nous_direct_model: "The Nous reply had a missing or different model identity.",
   nous_direct_tool: "The Nous reply contained an invalid or unrequested tool call.",
+  nous_direct_embedded_error: "Nous returned an explicit error in the completion.",
+  nous_direct_filtered: "Nous filtered the completion.",
   nous_direct_length: "Nous stopped at the generation length limit.",
   nous_direct_finish: "The Nous finish reason was missing or inconsistent with the reply.",
   nous_direct_reasoning: "The Nous reasoning format could not be replayed.",
@@ -826,6 +828,9 @@ function parseCompletion(payload, model, { internalKey, toolNames } = {}) {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
     throw responseError("Nous Direct returned a non-object completion.");
   }
+  if (payload.error != null) {
+    throw responseError("Nous returned an explicit provider error.", "nous_direct_embedded_error");
+  }
   if (!Array.isArray(payload.choices) || payload.choices.length !== 1) {
     throw responseError("Nous Direct returned an ambiguous completion choice set.");
   }
@@ -833,6 +838,10 @@ function parseCompletion(payload, model, { internalKey, toolNames } = {}) {
     throw responseError("Nous Direct returned a different or missing model identity.", "nous_direct_model");
   }
   const choice = payload.choices[0];
+  if (choice?.finish_reason === "content_filter") {
+    throw responseError("Nous Direct returned a filtered finish reason.", "nous_direct_filtered");
+  }
+
   if (choice?.index !== 0) {
     throw responseError("Nous Direct returned an invalid completion choice index.");
   }
@@ -1132,18 +1141,53 @@ const portalPacer = nousPacer();
 // Serialize locally so pacing and local contention happen before the host lease.
 let portalQueue = Promise.resolve();
 export async function dispatchNousDirect(options) {
-  if (options.fetchImpl !== undefined) return dispatchOnce(options);
-  const run = async () => {
-    const { signal } = options;
-    signal?.throwIfAborted();
-    const wait = portalPacer.waitMs(Date.now());
-    if (wait > 0) await delayNous(wait, undefined, { signal });
-    signal?.throwIfAborted();
-    return dispatchOnce(options);
-  };
-  const result = portalQueue.then(run);
+  if (options.fetchImpl !== undefined) return generate(options, nousPacer());
+  const result = portalQueue.then(() => generate(options, portalPacer));
   portalQueue = result.then(() => {}, () => {});
   return result;
+}
+
+// Only buffered agent generations. A discarded completion never reaches the
+// Responses stream, and no tool or historical turn is run by this loop.
+const recoverableReplies = new Set([
+  "nous_direct_invalid_json", "nous_direct_invalid_utf8", "nous_direct_empty_completion",
+  "nous_direct_invalid_response", "nous_direct_body_read", "nous_direct_tool",
+  "nous_direct_length", "nous_direct_finish", "nous_direct_reasoning",
+]);
+
+async function generate(options, pacer) {
+  const { payload, signal, sleep = delayNous } = options;
+  const agent = payload?.stream === true && payload.tools?.length > 0;
+  const ceiling = Math.min(payload?.max_output_tokens ?? NOUS_MAX_OUTPUT_TOKENS, NOUS_MAX_OUTPUT_TOKENS);
+  let budget = agent ? Math.min(65536, ceiling) : ceiling;
+  let backoff = 0;
+  for (let retry = 0; ; retry++) {
+    signal?.throwIfAborted();
+    const wait = Math.max(backoff, pacer.waitMs(Date.now())) + (retry ? Math.ceil(Math.random() * 1000) : 0);
+    if (wait > 0) await sleep(wait, undefined, { signal });
+    signal?.throwIfAborted();
+    const attempt = { pacer, budget };
+    let response;
+    try {
+      response = await dispatchOnce(options, attempt);
+      if (!agent || retry >= 2 || !attempt.reason) {
+        response.headers.set("x-nous-generation-retries", String(retry));
+        return response;
+      }
+    } catch (error) {
+      if (!agent || retry >= 2 || signal?.aborted) throw error;
+      if (error.originalHttpStatus === 200 && recoverableReplies.has(error.code)) {
+        if (error.code === "nous_direct_length") {
+          if (budget >= ceiling) throw error;
+          budget = ceiling;
+        }
+        attempt.reason = error.code;
+      }
+      if (!attempt.reason) throw error;
+    }
+    backoff = 2000 * 2 ** retry;
+    console.warn("[nous-direct] buffered generation retry", retry + 1, "of 2:", attempt.reason);
+  }
 }
 
 async function dispatchOnce({
@@ -1157,7 +1201,7 @@ async function dispatchOnce({
   // An omitted fetch uses the canonical host lease. Tests may inject a
   // provider-free fetch (or an explicitly composed gate) through this seam.
   fetchImpl,
-}) {
+}, attempt) {
   const resolvedBaseUrl = assertNousDirectBinding({ provider, model, baseUrl });
   internalKeyBytes(internalKey);
   if (typeof credential !== "string" || !credential) {
@@ -1175,21 +1219,17 @@ async function dispatchOnce({
     }
     throw error;
   }
-  let dispatchStart;
-  let providerFetchStarted = fetchImpl !== undefined;
-  const requestFetch = fetchImpl === undefined
-    ? createNousHostGateFetch({
-        fetchImpl: async (...args) => {
-          const signal = args[1].signal;
-          signal.throwIfAborted();
-          providerFetchStarted = true;
-          const started = dispatchStart = Date.now();
-          const result = await fetch(...args);
-          portalPacer.observe({ status: result.status, headers: result.headers, started, now: Date.now() });
-          return result;
-        },
-      })
-    : fetchImpl;
+  chat.max_tokens = attempt.budget;
+  let dispatchStart, receivedStatus;
+  const send = async (...args) => {
+    args[1].signal.throwIfAborted();
+    dispatchStart = Date.now();
+    const result = await (fetchImpl ?? fetch)(...args);
+    receivedStatus = result.status;
+    attempt.pacer.observe({ status: result.status, headers: result.headers, started: dispatchStart, now: Date.now() });
+    return result;
+  };
+  const requestFetch = fetchImpl === undefined ? createNousHostGateFetch({ fetchImpl: send }) : send;
   let upstream;
   try {
     upstream = await requestFetch(`${resolvedBaseUrl}/chat/completions`, {
@@ -1205,15 +1245,21 @@ async function dispatchOnce({
     });
   } catch (error) {
     if (isNousHostGateError(error)) {
-      if (!providerFetchStarted) {
+      if (dispatchStart === undefined) {
         console.warn("[nous-direct] before contact:", /^nous_host_gate_[a-z_]+$/.test(error.code) ? error.code : "lease failure");
         throw hostGatePrecontactError();
       }
+      // A failed lease release is never a transport retry. The gate emits
+      // fetch_failed only after releasing the lease for the failed fetch.
+      if (error.code === "nous_host_gate_fetch_failed" && (receivedStatus === undefined || receivedStatus === 200)) {
+        attempt.reason = receivedStatus === 200 ? "body_read" : "transport";
+      }
       throw reconcileError(
         "Nous Direct host provider lease failed after provider contact; reconcile before resending.",
-        "nous_direct_host_gate_reconcile_required",
+        "nous_direct_host_gate_reconcile_required", receivedStatus,
       );
     }
+    if (fetchImpl && error?.name !== "AbortError") attempt.reason = "transport";
     throw reconcileError(
       "Nous Direct provider contact has an unknown outcome; reconcile before resending.",
       "nous_direct_reconcile_required",
@@ -1235,6 +1281,7 @@ async function dispatchOnce({
       }
     }
     if (status === NOUS_DIRECT_PROVIDER_STOP_STATUS) return sanitizedProviderStopResponse();
+    if ([429, 500, 502, 503, 504].includes(status)) attempt.reason = "HTTP " + status;
     return sanitizedProviderFailureResponse(Number.isInteger(status) ? status : undefined);
   }
   let bytes;
@@ -1261,7 +1308,7 @@ async function dispatchOnce({
   if (fetchImpl === undefined) {
     const usage = completion?.usage;
     const tokens = usage?.total_tokens ?? (usage?.prompt_tokens + usage?.completion_tokens);
-    portalPacer.observe({ status: upstream.status, headers: upstream.headers, started: dispatchStart, now: Date.now(), tokens });
+    attempt.pacer.observe({ status: upstream.status, headers: upstream.headers, started: dispatchStart, now: Date.now(), tokens });
   }
   let adapted;
   try {

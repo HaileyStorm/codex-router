@@ -875,7 +875,53 @@ test("Nous Direct sanitizes postcontact HTTP failures before they can be retried
   assert.doesNotMatch(JSON.stringify(body), /provider secret|must-not-escape/);
 });
 
-test("Nous Direct terminal failures, redirects, transport errors, and empties never retry", async (t) => {
+test("buffered Nous agent recovery respects reset and discards truncated tool output", async () => {
+  const waits = [], budgets = [];
+  const options = {
+    payload: { input: "hello", stream: true, tools: [{ type: "function", name: "read", parameters: { type: "object" } }] },
+    model: MODEL, provider: PROVIDER, credential: "TEST_NOUS_KEY",
+    baseUrl: NOUS_BASE_URL, internalKey: INTERNAL_ROUTER_KEY,
+    sleep: async (ms) => waits.push(ms),
+    fetchImpl: async (_, init) => {
+      budgets.push(JSON.parse(init.body).max_tokens);
+      if (budgets.length === 1) return new Response(null, { status: 429, headers: { "Retry-After": "40" } });
+      if (budgets.length === 2) {
+        const partial = completion({ role: "assistant", tool_calls: [
+          { id: "discard_me", type: "function", function: { name: "read", arguments: "{" } },
+        ] });
+        partial.choices[0].finish_reason = "length";
+        return Response.json(partial);
+      }
+      return Response.json(completion({ role: "assistant", content: "recovered" }));
+    },
+  };
+  const body = await (await dispatchNousDirect(options)).text();
+  assert.match(body, /recovered/);
+  assert.doesNotMatch(body, /discard_me/);
+  assert.ok(waits[0] >= 39000);
+  assert.deepEqual(budgets, [65536, 65536, 131072]);
+  let attempts = 0;
+  await assert.rejects(dispatchNousDirect({ ...options, fetchImpl: async () => {
+    attempts++;
+    if (attempts === 1) throw new TypeError("connection reset");
+    return new Response("invalid");
+  } }), { code: "nous_direct_invalid_json" });
+  assert.equal(attempts, 3);
+  const controller = new AbortController();
+  await assert.rejects(dispatchNousDirect({ ...options, signal: controller.signal,
+    sleep: async () => controller.abort(),
+    fetchImpl: async () => { attempts++; return new Response(null, { status: 429 }); },
+  }), { name: "AbortError" });
+  assert.equal(attempts, 4);
+  const stop = await dispatchNousDirect({ ...options, fetchImpl: async () => {
+    attempts++;
+    return new Response(null, { status: 402 });
+  } });
+  assert.equal(stop.status, 402);
+  assert.equal(attempts, 5);
+});
+
+test("single-shot Nous requests never retry", async (t) => {
   await t.test("HTTP 402", async () => {
     let attempts = 0;
     const response = await dispatchNousDirect({

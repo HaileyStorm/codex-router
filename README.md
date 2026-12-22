@@ -197,11 +197,15 @@ of catalog-management commands. This provider does not store a key file. Do not
 put the key in command arguments, configuration, logs, or source. Enable `nous`
 with the normal provider command after its environment is available.
 
-The adapter sends one request to Nous Chat Completions, preserves reasoning and
-ordered tool replay, and reports provider errors without automatic retries. It
-supports native function tools; native built-in web search is unsupported, so the
-dedicated Nous roles disable it. Use separately approved compatible function/MCP
-tools when research is needed.
+Nous Direct buffers Chat Completions before exposing any agent output. Streaming
+requests with function tools may regenerate twice after transient connection
+errors, 429/500/502/503/504 or an unusable reply, with exponential backoff,
+jitter and provider cooldowns. Each attempt takes a fresh lease and may incur
+inference cost. A length stop can expand the initial 65,536-token budget up to
+the caller's limit or 131,072, whichever is smaller. No tools run in the adapter.
+Cancellation, access or payment errors, uncertain lease release, delivery to
+the caller and non-agent requests do not trigger this recovery. Native built-in
+web search is unsupported; use compatible function/MCP tools.
 
 Direct does not require Threadspan. The `integrated/nous/...` and
 `consult/nous/...` entries are separate Threadspan routes with their own runtime

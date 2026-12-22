@@ -497,7 +497,7 @@ function unknownNousGatewayFailure(status) {
         no_resend: true,
         ...(validNousOriginalStatus(status) ? { original_http_status: status } : {}),
         message: status === 429
-          ? "Nous Direct rate limited (HTTP 429). Backoff applied to new requests. No automatic resend."
+          ? "Nous Direct rate limited (HTTP 429). Backoff active; no further retries for this generation."
           : "Nous Direct gateway returned an unrecognized failure; reconcile before resending.",
       },
     },
@@ -2528,6 +2528,8 @@ async function handleResponses(request, response, requestUrl) {
       },
     );
     upstreamRetries = retries;
+    const bufferedRetries = isNousDirectRoute(route) && upstream.headers.get("x-nous-generation-retries");
+    if (bufferedRetries === "1" || bufferedRetries === "2") upstreamRetries += Number(bufferedRetries);
     // Time until the upstream chain answered the request. Everything before
     // this is router-side work (body read, normalization, flattening, vision
     // bridge) plus the upstream's own time to produce response headers. For a

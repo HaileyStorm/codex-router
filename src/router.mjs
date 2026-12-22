@@ -126,6 +126,7 @@ import {
   NOUS_DIRECT_PROVIDER_STOP_ERROR_TYPE,
   NOUS_DIRECT_PROVIDER_STOP_STATUS,
   NOUS_DIRECT_RECONCILE_ERROR_TYPE,
+  NOUS_REPLY_FAILURES, nousReconcileMessage,
   NOUS_PROVIDER_ID,
 } from "./nous-direct.mjs";
 
@@ -323,6 +324,7 @@ const NOUS_HOST_GATE_FAILURE_MESSAGE =
   "Nous Direct host provider lease failed before provider contact.";
 const NOUS_REQUEST_REJECTED_MESSAGE = "Nous Direct rejected the request before provider contact.";
 const NOUS_RECONCILE_MESSAGES = new Set([
+  ...Object.keys(NOUS_REPLY_FAILURES).map((code) => nousReconcileMessage({ code, originalHttpStatus: 200 })),
   "Nous Direct provider contact has an unknown outcome; reconcile before resending.",
   "Nous Direct provider contact completed without a recoverable result; reconcile before resending.",
 ]);

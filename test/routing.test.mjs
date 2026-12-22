@@ -547,6 +547,14 @@ test("router preserves the bounded Nous no-resend error contract across the gate
       body: { error: { type: "server_error", message: "untrusted provider detail" } },
     },
   ];
+  replies.splice(3, 0, {
+    status: 400,
+    body: { error: {
+      ...replies[2].body.error, original_http_status: 200,
+      message: "Nous stopped at the generation length limit. No tools delivered; do not resend.",
+    } },
+  });
+
   const gateway = await mockServer(async (request, response) => {
     await bodyJson(request);
     const reply = replies.shift();

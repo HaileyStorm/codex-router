@@ -47,6 +47,7 @@ import {
   NOUS_DIRECT_HOST_GATE_ERROR_TYPE,
   NOUS_DIRECT_REQUEST_REJECTED_ERROR_TYPE,
   NOUS_DIRECT_RECONCILE_ERROR_TYPE,
+  nousReconcileMessage,
   NOUS_PROVIDER_ID,
 } from "./nous-direct.mjs";
 
@@ -835,7 +836,7 @@ const server = http.createServer((request, response) => {
           ...(Number.isInteger(error.originalHttpStatus)
             ? { original_http_status: error.originalHttpStatus }
             : {}),
-          message: "Nous Direct provider contact has an unknown outcome; reconcile before resending.",
+          message: nousReconcileMessage(error),
         },
       });
       return;

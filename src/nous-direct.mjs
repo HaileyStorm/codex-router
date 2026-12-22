@@ -665,6 +665,31 @@ export function toNousChatRequest(payload, upstreamModel, { internalKey } = {}) 
   };
 }
 
+// The gateway only accepts these fixed descriptions. Never forward upstream
+// text, tool names, reasoning or exception messages to the client.
+export const NOUS_REPLY_FAILURES = Object.freeze({
+  nous_direct_invalid_json: "Nous returned invalid JSON.",
+  nous_direct_invalid_utf8: "Nous returned invalid UTF-8.",
+  nous_direct_empty_completion: "Nous returned an empty completion.",
+  nous_direct_invalid_response: "The Nous reply failed completion format validation.",
+  nous_direct_body_read: "The Nous reply could not be read completely.",
+  nous_direct_model: "The Nous reply had a missing or different model identity.",
+  nous_direct_tool: "The Nous reply contained an invalid or unrequested tool call.",
+  nous_direct_length: "Nous stopped at the generation length limit.",
+  nous_direct_finish: "The Nous finish reason was missing or inconsistent with the reply.",
+  nous_direct_reasoning: "The Nous reasoning format could not be replayed.",
+  nous_direct_reasoning_envelope: "The router could not preserve Nous reasoning.",
+  nous_direct_adapted_response_too_large: "The reply exceeded the router response size limit.",
+});
+
+export function nousReconcileMessage(error) {
+  if (error.originalHttpStatus >= 200 && error.originalHttpStatus < 300 &&
+      Object.hasOwn(NOUS_REPLY_FAILURES, error.code)) {
+    return NOUS_REPLY_FAILURES[error.code] + " No tools delivered; do not resend.";
+  }
+  return "Nous Direct provider contact has an unknown outcome; reconcile before resending.";
+}
+
 function reconcileError(message, code = NOUS_DIRECT_RECONCILE_ERROR_TYPE, originalHttpStatus) {
   const error = directError(message, { status: 400, code });
   Object.assign(error, {
@@ -770,10 +795,10 @@ function providerReasoningTexts(message) {
     const value = message[field];
     if (value === undefined || value === null) continue;
     if (typeof value !== "string") {
-      throw responseError(`Nous Direct returned malformed ${field}.`);
+      throw responseError(`Nous Direct returned malformed ${field}.`, "nous_direct_reasoning");
     }
     if (text !== undefined && text !== value) {
-      throw responseError("Nous Direct returned ambiguous plaintext reasoning fields.");
+      throw responseError("Nous Direct returned ambiguous plaintext reasoning fields.", "nous_direct_reasoning");
     }
     text = value;
   }
@@ -782,7 +807,7 @@ function providerReasoningTexts(message) {
     try {
       details = cloneReasoningDetails(message.reasoning_details, "Nous Direct response");
     } catch (error) {
-      throw responseError(error?.message || "Nous Direct returned non-replayable reasoning_details.");
+      throw responseError(error?.message || "Nous Direct returned non-replayable reasoning_details.", "nous_direct_reasoning");
     }
     if (text === undefined) {
       const detailText = details
@@ -792,7 +817,7 @@ function providerReasoningTexts(message) {
     }
   }
   if (details !== undefined && text === undefined) {
-    throw responseError("Nous Direct returned reasoning_details without replayable text.");
+    throw responseError("Nous Direct returned reasoning_details without replayable text.", "nous_direct_reasoning");
   }
   return { texts: text === undefined ? [] : [text], details };
 }
@@ -805,7 +830,7 @@ function parseCompletion(payload, model, { internalKey, toolNames } = {}) {
     throw responseError("Nous Direct returned an ambiguous completion choice set.");
   }
   if (payload.model !== model && !(model === "deepseek/deepseek-v4.1-flash-1017" && payload.model === "deepseek/deepseek-v4.1-flash-20261017") && !(model === NOUS_UPSTREAM_MODEL && payload.model === "deepseek/deepseek-v4.1-flash-20261214")) {
-    throw responseError("Nous Direct returned a different or missing model identity.");
+    throw responseError("Nous Direct returned a different or missing model identity.", "nous_direct_model");
   }
   const choice = payload.choices[0];
   if (choice?.index !== 0) {
@@ -822,7 +847,7 @@ function parseCompletion(payload, model, { internalKey, toolNames } = {}) {
   const { texts: reasoningTexts, details: reasoningDetails } = providerReasoningTexts(message);
   const sourceCalls = message.tool_calls ?? [];
   if (!Array.isArray(sourceCalls) || sourceCalls.length > MAX_TOOL_CALLS) {
-    throw responseError(`Nous Direct returned more than ${MAX_TOOL_CALLS} tool calls.`);
+    throw responseError(`Nous Direct returned more than ${MAX_TOOL_CALLS} tool calls.`, "nous_direct_tool");
   }
   const allowedToolNames = toolNames === undefined ? undefined : new Set(toolNames);
   const seen = new Set();
@@ -837,10 +862,10 @@ function parseCompletion(payload, model, { internalKey, toolNames } = {}) {
       typeof call.function?.arguments !== "string" ||
       seen.has(call.id)
     ) {
-      throw responseError(`Nous Direct returned malformed tool_calls[${index}].`);
+      throw responseError(`Nous Direct returned malformed tool_calls[${index}].`, "nous_direct_tool");
     }
     if (allowedToolNames !== undefined && !allowedToolNames.has(call.function.name)) {
-      throw responseError("Nous Direct returned a tool name that was not requested.");
+      throw responseError("Nous Direct returned a tool name that was not requested.", "nous_direct_tool");
     }
     seen.add(call.id);
     return {
@@ -854,7 +879,8 @@ function parseCompletion(payload, model, { internalKey, toolNames } = {}) {
   });
   const expectedFinishReason = toolCalls.length ? "tool_calls" : "stop";
   if (choice.finish_reason !== expectedFinishReason) {
-    throw responseError("Nous Direct returned a nonterminal or inconsistent finish reason.");
+    throw responseError("Nous Direct returned a nonterminal or inconsistent finish reason.",
+      choice.finish_reason === "length" ? "nous_direct_length" : "nous_direct_finish");
   }
   if (!content && toolCalls.length === 0) {
     throw responseError("Nous Direct returned an empty completion.", "nous_direct_empty_completion");
@@ -1032,7 +1058,7 @@ async function boundedResponseBytes(upstream) {
     const declared = Number(contentLength);
     if (!Number.isSafeInteger(declared) || declared > MAX_RESPONSE_BYTES) {
       await cancel();
-      throw responseError("Nous Direct completion exceeded the local response limit.");
+      throw responseError("Nous Direct completion exceeded the local response limit.", "nous_direct_adapted_response_too_large");
     }
   }
   if (!upstream.body) return Buffer.alloc(0);
@@ -1044,7 +1070,7 @@ async function boundedResponseBytes(upstream) {
         throw responseError("Nous Direct returned a non-byte response chunk.");
       }
       if (chunk.byteLength > MAX_RESPONSE_BYTES - total) {
-        throw responseError("Nous Direct completion exceeded the local response limit.");
+        throw responseError("Nous Direct completion exceeded the local response limit.", "nous_direct_adapted_response_too_large");
       }
       total += chunk.byteLength;
       for (let offset = 0; offset < chunk.byteLength; offset += MAX_RESPONSE_CHUNK_BYTES) {
@@ -1215,7 +1241,7 @@ async function dispatchOnce({
   try {
     bytes = await boundedResponseBytes(upstream);
   } catch (error) {
-    throw bindOriginalHttpStatus(error, upstream.status);
+    throw bindOriginalHttpStatus(error?.reconcileRequired ? error : responseError("Incomplete Nous response.", "nous_direct_body_read"), upstream.status);
   }
   let text;
   try {

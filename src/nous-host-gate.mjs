@@ -41,6 +41,7 @@ export const NOUS_HOST_GATE_MAX_LOCK_PATH_BYTES = 4_096;
 export const NOUS_HOST_GATE_PROVIDER_STOP_STATUS = 402;
 
 const ERROR_MESSAGES = Object.freeze({
+  nous_host_gate_stopped: "Nous is stopped by a previous HTTP 402.",
   nous_host_gate_spawn_failed: "The Nous provider lease could not be started.",
   nous_host_gate_protocol_failed: "The Nous provider lease protocol failed closed.",
   nous_host_gate_timeout: "The Nous provider lease timed out.",
@@ -492,6 +493,12 @@ class LeaseSession {
     this.#sawExit = true;
     this.#exitCode = code;
     this.#exitSignal = signal;
+    // The Windows launcher's persistent HTTP 402 marker exits before ready.
+    if (process.platform === "win32" && this.#phase === "starting" &&
+        code === 78 && !signal && this.#stdoutBytes === 0) {
+      this.fail("nous_host_gate_stopped");
+      return;
+    }
     if (this.#phase !== "released") {
       this.fail("nous_host_gate_protocol_failed");
       return;

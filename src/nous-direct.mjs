@@ -736,18 +736,21 @@ function responseError(message, code = "nous_direct_invalid_response") {
   return reconcileError(message, code);
 }
 
-function sanitizedProviderStopResponse() {
+export const NOUS_SAVED_STOP_MESSAGE =
+  "Nous is paused after an earlier HTTP 402. This request was not sent. Check Nous account access before resuming.";
+
+function sanitizedProviderStopResponse(contacted = true) {
   return new Response(
     JSON.stringify({
       error: {
         type: NOUS_DIRECT_PROVIDER_STOP_ERROR_TYPE,
         provider: NOUS_PROVIDER_ID,
-        provider_contacted: true,
+        provider_contacted: contacted,
         provider_stop: true,
         retryable: false,
         no_resend: true,
         original_http_status: NOUS_DIRECT_PROVIDER_STOP_STATUS,
-        message: "Nous Direct reported HTTP 402; provider contact is stopped until the owner reconciles access.",
+        message: !contacted ? NOUS_SAVED_STOP_MESSAGE : "Nous Direct reported HTTP 402; provider contact is stopped until the owner reconciles access.",
       },
     }),
     {
@@ -1253,6 +1256,7 @@ async function dispatchOnce({
   } catch (error) {
     if (isNousHostGateError(error)) {
       if (dispatchStart === undefined) {
+        if (error.code === "nous_host_gate_stopped") return sanitizedProviderStopResponse(false);
         console.warn("[nous-direct] before contact:", /^nous_host_gate_[a-z_]+$/.test(error.code) ? error.code : "lease failure");
         if (error.code === "nous_host_gate_timeout") attempt.reason = "lease_timeout";
         throw hostGatePrecontactError();

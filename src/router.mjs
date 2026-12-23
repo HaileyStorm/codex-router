@@ -125,6 +125,7 @@ import {
   NOUS_DIRECT_REQUEST_REJECTED_ERROR_TYPE,
   NOUS_DIRECT_PROVIDER_STOP_ERROR_TYPE,
   NOUS_DIRECT_PROVIDER_STOP_STATUS,
+  NOUS_SAVED_STOP_MESSAGE,
   NOUS_DIRECT_RECONCILE_ERROR_TYPE,
   NOUS_REPLY_FAILURES, nousReconcileMessage,
   NOUS_PROVIDER_ID,
@@ -428,10 +429,11 @@ function recognizedNousGatewayError(value, status) {
       "original_http_status",
       "message",
     ]) &&
-    error.provider_contacted === true &&
+
     error.provider_stop === true &&
     error.original_http_status === NOUS_DIRECT_PROVIDER_STOP_STATUS &&
-    error.message === NOUS_PROVIDER_STOP_MESSAGE
+    ((error.provider_contacted === true && error.message === NOUS_PROVIDER_STOP_MESSAGE) ||
+      (error.provider_contacted === false && error.message === NOUS_SAVED_STOP_MESSAGE))
   ) {
     return value;
   }
